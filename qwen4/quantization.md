@@ -40,9 +40,13 @@ Below are **estimated** savings from replacing each listed BF16 matrix with one 
 | Token embedding | 248320 × 2048 | 970 | 484.05 |
 | Total |  | 5,260 | 2,622.99 |
 
-This leaves 1,666.42 MiB to recover from experts. The resulting **15.287 GiB expert budget is 4.0765 effective bits** before any incremental scratch, draft, alignment changes or safety margin. Basalt's reported 15.15 GiB 4-bit bank would leave only about 140 MiB under these assumptions. Native draft residency requires a fresh budget. Even the optional 31-tensor BF16 inventory is 1,717,249,536 bytes before its workspace. A 20 GiB cap is a test condition on a larger card. The 16 GiB case must be planned separately.
+This leaves 1,666.42 MiB to recover from experts. The resulting **15.287 GiB expert budget is 4.0765 effective bits** before any incremental scratch, draft, alignment changes or safety margin. Basalt's reported 15.15 GiB 4-bit bank would leave only about 140 MiB under these assumptions. Native draft residency requires a fresh budget. Even the optional 31-tensor BF16 inventory is 1,717,249,536 bytes before its workspace. The 32K draft sizing experiment charged 1,994,422,808 device bytes in total for the draft path. With the same 20 GiB cap, admitting it first reduced target slots from 7,704 to 6,580. Retaining 7,704 slots required a 23,467,587,672-byte cap in that plan. This is a sizing result. A live draft must also preserve the placement used to measure the target. A 20 GiB cap is a test condition on a larger card. The 16 GiB case must be planned separately.
 
 An alternative is exact host BF16 embedding gather. One token requires only a 4 KiB embedding, while the whole 970 MiB matrix can leave the device. Compared with 8-bit resident embedding this gains another 485.95 MiB before buffers. Stage the known prompt rows early. Measure one-row host dependence, duplicate tokens and prefix restarts. Leave the output head on device. Treat the mapped FP8 n-gram table independently. [NInfer's PLE-only ablation](https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer) makes NF4 worth trying for host space, with under 0.1% relative PPL movement on its own corpus. It buys no expert slots while the table stays on the host.
+
+### Lossless scale packing
+
+In a layer-three sample of eight real routed experts, gate/up used 34–44 scale codes per matrix and down used 30–38. None fit a 16-entry exact dictionary without escapes. Byte histograms averaged about 3.85 bits per scale, and independent compression retained roughly 56% of each plane on average. This is one layer and a storage screen. Even halving the full 1,920 MiB of scale bytes would recover only 960 MiB before alignment and metadata. That leaves roughly 706 MiB of the projected gap after the six fixed-weight changes above. Revisit [lossless packing with escapes](https://arxiv.org/abs/2612.19178) only with evidence of a placement benefit.
 
 ### The largest record controls admission
 

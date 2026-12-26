@@ -45,6 +45,24 @@ Bind a stable table only after every addressed record is published and protected
 
 [MonoMoE](https://arxiv.org/abs/2609.04244) suggests mapping a few tokens onto the fine N dimension and distributing work across weight tiles. [DA-MoE](https://arxiv.org/abs/2607.23099) suggests picking tile families from the actual routing histogram. Start with one-row and two-row groups, then the observed prefill distribution. Benchmark scalar, skinny and tensor-core cutovers including padding. [GC-MoE on SM120](https://arxiv.org/abs/2611.16219) is a warp-level implementation reference for consumer Blackwell. Its FP8×FP4 arithmetic is a separate numerical candidate. Once pointers and dependencies are stable, measure graph replay over route through combine. Capturing only the old stable fragments left a small opportunity.
 
+### Device routing results
+
+December 26, 2026. A scratch driver on the `e0485f20` archive used a 25 GiB device budget, 32K context capacity, FP8 KV, 4,096-row prefill chunks, mapped PLE and one sequence. Both arms in each pair shared the same fully published 10,240-record bank. Only ordinary single-row decode changed. Each process measured startup separately, including the one-time cost to publish the bank.
+
+| Prompt + output | First arm | Host tokens/s | Device tokens/s | Host request s | Device request s | Bank publication s |
+|---|---|---:|---:|---:|---:|---:|
+| 512 + 512 | Host | 25.52 | 74.20 | 20.390 | 7.276 | 2.816 |
+| 512 + 512 | Device | 26.50 | 73.87 | 19.678 | 7.291 | 2.832 |
+| 3,964 + 128 | Device | 25.05 | 99.30 | 5.892 | 2.129 | 2.830 |
+
+All generated IDs matched the archived controls. Neither arm transferred or evicted experts during measurement. All three trials refused incomplete publication, exercised cancellation and forced status failure, then released the leases and returned tracked device bytes to zero. The experiment removed 760 graph nodes per row together with intermediate callbacks, planning, readbacks and cache requests. The paired result measures their combined effect.
+
+The 99.30 tokens/s result spans only 127 decode intervals. Later segments of the longer trials varied from 59.7 to 86.2 tokens/s. Prefill followed its original path. Check production startup, partial-bank fallback, cancellation, shutdown and 32K, 64K and 128K rates before extrapolating. Reprofile the head because its earlier 0.6124 ms would occupy about 4.5% of a 74 tokens/s step if unchanged.
+
+### What changes for MTP
+
+With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. Neither test establishes a win over the new device route. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
+
 ## What ordinary decode says about verification
 
 The replay covered 122,880 demands in 384 consecutive decode steps of the saved 3,964+385 trace. Each row had exactly eight distinct experts in each of 40 layers. A key includes its layer. All contiguous windows contribute, including overlapping ones. No new inference ran.
