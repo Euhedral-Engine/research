@@ -1,5 +1,7 @@
 # Quantization roadmap for the four Euhedral forms
 
+For the 35B mixture-of-experts model, see the [Qwen4 inference and mixed-precision roadmap](../qwen4/README.md).
+
 Synthesis of the nine chapters in this folder for the maintainer of the Euhedral inference engine: what each quantization
 technique can buy for the `q3`, `q3-compressed`, `nvfp4` and `nvfp4-compressed` artifacts of Qwen3.8-27B and its Swift-1.5
 fine-tune on one RTX 5070 Ti (16 GB) in quality (NLL, KL, top-1 against BF16), bytes per token and resident memory, what it costs,

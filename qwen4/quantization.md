@@ -1,0 +1,81 @@
+# Qwen4 mixed precision and quality
+
+[Ranked experiments](README.md) · [Execution measurements](execution.md) · [Papers](papers.md)
+
+## What transfers from Dense
+
+The [original roadmap](../quantization/README.md) separated calibration, allocation, cache effects and executed quality. The later Euhedral Dense NVFP4-Trellis-RCO point used trellis on all 320 projections, with 114 at 4.0 bits, 88 at 3.5, 45 at 3.0 and 73 at 2.5. It kept NVFP4 heads and a Q3 token embedding. It measured 11.17 GiB and held-out KL 0.072 on its own reference. The transferable result is how to search. The widths, layer mix, cache and scores are specific to Dense.
+
+Build a small feasible set for each fused object. Measure cold-weight one-row, two-row and real prefill buckets. The Dense cost table uses 512-row prefill and five-row verify. Qwen4 has 512-wide intermediate experts with very uneven **row counts** and different verification widths. Cache the cost per actual shape, representation, activation format and row histogram. Include mixed-format launches and pack/unpack work. Preserve distinct budgets for prompt processing, decode, verification, and a complete tool turn.
+
+## Three external controls worth reproducing
+
+| Evidence | What it supports | Main limitation |
+|---|---|---|
+| [NInfer 5090 results](https://github.com/Neroued/ninfer/blob/master/docs/performance/qwen4-35b-a3b.md) and [architecture](https://github.com/Neroued/ninfer/blob/master/docs/maintainer/qwen4_exp-model.md) | Calibrated W4A4 routed experts, row FP8 fixed projections, embedding and head, host NF4 PLE. With no drafting, its 260,107-token retrieval profile reports 35,191 prefill and 320.8 decode tokens/s. | Different model conversion, graph, placement, cache and workload. Reproduce the no-draft case first. A structured DFlash2 saturation number would confound workload and acceptance. |
+| [Basalt precision tables](https://github.com/jesdga95/basalt/blob/main/docs/precision/qwen4-35b-a3b.md) and [STQ packs](https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt) | On 417 conversations the published NVFP4 row reports KL 0.0721 and 93.71% top-1, 4-bit STQ reports 0.0628 and 94.03%, 3-bit STQ reports 0.1117 and 91.95%. [Xylolabs](https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Basalt) also ranks its 4-bit STQ ahead of NVFP4 on its own three-way average. | Basalt's published NVFP4 row uses INT8 KV and STQ uses FP16 KV. Its reference uses top-K probabilities. STQ uses a different prompt path. These numbers cannot establish an isolated format gain or Euhedral quality. |
+| [ISTA-DASLab Qwen4 GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | A per-layer gate/up versus down allocation is a credible cheap search. Scalar Q3_K at 3.50 bpw averaged 79.26 versus 79.44 BF16 on four tasks including coding. The IQ3_XXS 3.25 build averaged 76.08 versus 75.91 on five. | Budgets exclude token embedding, PLE and MTP and include non-expert linears. The IQ and scalar averages have different denominators. Reported noise is large enough to preclude a superiority claim. |
+
+## Larger placement, 25–27 GiB
+
+Preserve calibrated expert W4A4, the router, normalization, GDN state and small gates, QSA indexer, FP8 KV, PLE and tokenizer. Test shared-expert linears first as a small independent control, then GDN QKV/Z/output as the high-volume test. Follow with QSA projections and the hyper-connection (HC) mixers separately. Use a BF16 tile-tuned control, row-scaled FP8 E4M3 and symmetric INT8. Hold activation precision fixed to estimate storage damage, then test native A8 separately. Account for any hidden BF16 copy or expansion. One stored weight layout can have distinct prefill and decode kernels.
+
+Combine QKV and Z only where the input is shared and branch-specific scales, output slices and rounding remain valid. Check token-row scaling under split prefill. The N=8192 grids can represent GDN QKV, QSA query/gate or HC up with different K. The N=256 grids can represent HC down or routing. Label K and N from the caller before tuning. Keep scale conversion and reads in the timed region.
+
+An aggressive follow-up is W4A4 on selected GDN linears. [Minima](https://arxiv.org/abs/2609.04098) gives direct Qwen3.8 evidence. [Joint KV and state quantization](https://arxiv.org/abs/2611.38968) warns that low-bit recurrent **storage** is a different experiment. Test drift at chunk boundaries and by context depth with the recurrent state unchanged.
+
+## The 20 GiB test case
+
+The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
+
+Below are **estimated** savings from replacing each listed BF16 matrix with one byte per weight and four bytes of scale per output row. Embedding scales are per vocabulary row. Unlisted parameters stay fixed. All numbers assume the original fixed objects are device resident and the BF16 copies leave.
+
+| Object | Shape or scope | BF16 MiB | Saved MiB |
+|---|---|---:|---:|
+| GDN QKV, Z and output | 30 layers, 2048→8192, 2048→4096, 4096→2048 | 1,920 | 958.36 |
+| QSA Q with gate, K, V and O | 10 layers, 8192 + 512 + 512 outputs and 4096→2048 | 520 | 259.57 |
+| Shared experts | 40 layers, two 2048→512 and one 512→2048 | 240 | 119.53 |
+| HC input mixes | 80 sites, 8192↔256, final mixer excluded | 640 | 317.42 |
+| Output head | 248320 × 2048 | 970 | 484.05 |
+| Token embedding | 248320 × 2048 | 970 | 484.05 |
+| Total |  | 5,260 | 2,622.99 |
+
+This leaves 1,666.42 MiB to recover from experts. The resulting **15.287 GiB expert budget is 4.0765 effective bits** before any incremental scratch, draft, alignment changes or safety margin. Basalt's reported 15.15 GiB 4-bit bank would leave only about 140 MiB under these assumptions. Native draft residency requires a fresh budget. Even the optional 31-tensor BF16 inventory is 1,717,249,536 bytes before its workspace. A 20 GiB cap is a test condition on a larger card. The 16 GiB case must be planned separately.
+
+An alternative is exact host BF16 embedding gather. One token requires only a 4 KiB embedding, while the whole 970 MiB matrix can leave the device. Compared with 8-bit resident embedding this gains another 485.95 MiB before buffers. Stage the known prompt rows early. Measure one-row host dependence, duplicate tokens and prefix restarts. Leave the output head on device. Treat the mapped FP8 n-gram table independently. [NInfer's PLE-only ablation](https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer) makes NF4 worth trying for host space, with under 0.1% relative PPL movement on its own corpus. It buys no expert slots while the table stays on the host.
+
+### The largest record controls admission
+
+Euhedral's measured planner sizes every slot to the largest expert record. Mixing a single full-size record with smaller ones can erase the entire device saving. Host staging also uses the largest aligned record. Validate the final allocation against actual slot counts, staging buffers, pinned memory, transient peaks, scales and verifier scratch.
+
+| Candidate | Nominal expert bits before overhead | Why run it |
+|---|---:|---|
+| All records at 4.0 trellis | 4.000 | Uniform shape minimizes dispatch and allocator changes. Time actual expert prefill before calibrating the full model. |
+| Fused gate/up 3.5 trellis and down NVFP4 in every expert | 3.833 | Two-thirds of weights are gate/up. Preserve one native down kernel and a constant record size. Recalibrate its input on the new SwiGLU output. |
+| Gate/up NVFP4 and down 3.0 trellis | 4.000 | Keeps native gate/up and activation reuse. Down may be sensitive. Swap families in a quality screen first. |
+| Half native, half 3.5 trellis per layer | 4.000 | Needs compact addressing or pools. Test against uniform 4.0 and a shuffled assignment at identical total bytes. |
+| GSQ scalar mixture across layers | budget matched | Alternative where trellis expansion is expensive. Charge actual padded records and convert from BF16. |
+
+NVFP4 is counted at 4.5 including group scales here. A 3.5-bit trellis label does not include all companion data. These are format proposals. The current Qwen4 importer enforces the pinned NVIDIA recipe. Use an experimental conversion and explicit metadata for changed layouts. Do not reinterpret a validated NVIDIA record.
+
+### What the trace says about mixed dispatch
+
+Rank experts independently within each layer on the first 192 decode steps by count, breaking ties by numeric ID. Freeze the ranking, then score the last 192 steps. Each half comes from the same conversation. An assignment pays a second format path when both formats appear in a layer-step.
+
+| Native experts per layer | Native fraction of later demands | Layer-steps using both formats |
+|---:|---:|---:|
+| 26 | 56.04% | 92.38% |
+| 64 | 83.65% | 64.10% |
+| 128 | 95.57% | 27.10% |
+| 144 | 96.51% | 22.72% |
+| 160 | 97.19% | 19.01% |
+
+This is a locality diagnostic and an optimistic same-session test. A static checkpoint has to work across users and languages. Use counts for execution cost, then measure error from real swaps. [Routing-only allocation](https://arxiv.org/abs/2610.20826) failed to consistently beat uniform allocation on a related Qwen MoE. A rare specialist can still be important.
+
+## Calibration and search order
+
+1. Pin BF16, NVIDIA, tokenizer, chat template and draft revisions. Keep prompt IDs fixed. Compare BF16 reference, matched FP8-KV reference, current served target, and candidate on identical teacher-forced prefixes. Resolve unexplained reference drift before interpreting small changes.
+2. Build real input statistics for code, agent tool calls, reasoning on and off, prose and multilingual uses. Track coverage by layer, expert, gate/up versus down and routed weight. Oversample sparse experts for fitting, then evaluate at natural frequencies. Compare [MoEQuant](https://arxiv.org/abs/2505.03804) with [FEED](https://arxiv.org/abs/2612.29854) for starved experts.
+3. Preserve the deployable scale constraints. Compare least-squares, activation-weighted scales, GPTQ error feedback and [CHALICE](https://arxiv.org/abs/2612.04850) or [H-Scale](https://arxiv.org/abs/2608.28113). Basalt reports KL 0.1029 to 0.0966 with the same IQ4_NL table after adding error feedback. That is a better isolation than comparing two different table formats. Refit down on actual quantized intermediates. Avoid double quantization from NVFP4.
+4. Use [Q-Strata](https://arxiv.org/abs/2608.30564) to prune dominated within-layer choices, then the Dense [RCO](https://arxiv.org/abs/2605.00649) approach to search whole-model assignments. Start with 40 gate/up and 40 down decisions, keep fused roles together and add per-expert exceptions only if they beat the uniform-size control. Reassemble and execute shortlisted assignments to expose interactions. Save the search state with source, device, cost-table and reference identities.
+5. Retain separate Pareto frontiers for fully resident latency, constrained capacity and long context. Always include the unchanged target, equal-size uniform and shuffled controls. On held-out conversations compare mean and tail KL, paired NLL, top-1, termination, tasks and actual wall time. Never spend the held-out release set on search.

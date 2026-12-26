@@ -1,0 +1,73 @@
+# Qwen4 execution on one RTX 5090
+
+[Ranked experiments](README.md) · [Mixed precision](quantization.md) · [Papers](papers.md)
+
+## What the current measurements establish
+
+The [official architecture](https://huggingface.co/Qwen/Qwen4-35B-A3B) has 40 layers, 30 Gated DeltaNet (GDN) blocks, 10 sparse-attention (QSA) blocks, 256 routed experts per layer, eight selected and one shared. Hidden width is 2,048 and each routed intermediate is 512. The [NVIDIA release](https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4) is already mixed. Routed weights and activations are NVFP4, the n-gram table is FP8, and fixed floating-point weights are BF16. Older Flash-Next measurements use different dimensions and routing counts.
+
+| Local observation | Interpretation |
+|---|---|
+| Same 32,612-token input, 128 generated IDs, 4,096-row chunks. Raising the cap from 20 to 25 GiB moved 7,704 slots to 10,240. Cold TTFT fell from 15.265 to 9.524 s, repeat from 13.223 to 6.796 s. Repeat expert reads went from 35,178 to zero. | Residence nearly halved repeat latency. Repeat decode moved only from 26.25 to 27.46 tokens/s in one pair. This does not establish a robust decode win. |
+| 128K TTFT was 28.861 s at 26 GiB versus 72.609 s archived. At 27 GiB the 262,112-token check reached first token in 57.381 s, 90.950 s including startup and guard work. | Both retrieved phrases passed after accounting for terminal EOS. One retrieval prompt provides limited quality evidence. Different contexts and model-cache states prevent a clean cross-length speed comparison. |
+| Grouped, keyed 4K decode had 13,834 fully resident layer routes out of 15,360, with 6.44 ms/token idle overlapping resident route confirmation. A marker-only change moved time elsewhere. | Eliminate the host decision on the steady path. Do not count the entire overlap as recoverable latency. |
+| Joined BF16 draft worker, 512+512, 33.75 tokens/s and 16.54 s versus a saved ordinary 30.22 and 18.27 s. Idle co-resident worker control measured 28.36 and 19.39 s. | A real one-workload win with 512 matching IDs. Re-test after changing placement and routing. The separate worker result does not establish native serving throughput. |
+
+The 6.845 s traced repeat prefill at full residence supersedes the earlier 1.067 s RAM-cached trace for prioritization. A **5% throughput increase needs about 326 ms saved** in this fixed window. The table shows the speedup needed if only one category changes. Overlap and queue timing can move.
+
+| Exclusive category | ms | Share | Required category speedup |
+|---|---:|---:|---:|
+| GPU idle | 1,384.84 | 20.23% | eliminate 23.5% of idle |
+| Expert tensor-core projections | 1,342.26 | 19.61% | 1.32× |
+| BF16 dense projections | 1,325.87 | 19.37% | 1.33× |
+| Expert activation and combine | 1,290.45 | 18.85% | 1.34× |
+| GDN and FIR | 497.57 | 7.27% | 2.90× |
+| Scalar expert projections | 381.73 | 5.58% | 6.84× |
+| QSA and indexing | 312.35 | 4.56% | impossible alone here |
+
+A 2× gain over the **entire** dense category with everything else held fixed would yield about 10.7% more prefill tokens/s. The head's median 0.6124 ms at roughly 30 tokens/s represents only 1.84% of the decode period. The 970 MiB matrix is worth compressing primarily for placement. Direct idle immediately before n-gram uploads was 0.041 ms warm and 162.52 ms cold. Raising the file-read depth or optimizing PLE first has little support here.
+
+## Execution probes that can preserve outputs
+
+### Pack once before top-k consumers
+
+The converter checks gate/up bit equality and per-layer input scale identity across all experts. The current layer gathers the mixed BF16 row by token, packs it, projects gate/up with SwiGLU, packs down, projects down and applies the route weight. A repeated token's first pack is a function only of its mixed row and this layer's gate/up input scale. Down inputs depend on the expert.
+
+1. Issue the existing deterministic quantizer on distinct mixed rows when available. It can run independently of top-k planning. Preserve the BF16 rounding boundary, reciprocal details, FP8 scales, FP4 pair order and code-plane alignment.
+2. Compare direct token indexing in gate/up against compacting already-packed rows and a fused per-span gather/pack. Index both code and scale planes. In the indexed variant the scale base follows the total source row count, while output bounds still follow the expert's routed row count. Watch the second half-tile and masked last rows.
+3. Retain packed storage until every consumer retires, including cancellation and rejected speculative prefixes. Keep expert leases, reduction order, down packing and the fallback path unchanged. Avoid a new wait for the host plan before producing the packed rows.
+4. For 4,096 rows the first pack falls from 32,768 logical packs to 4,096. At 1,024 code plus 128 scale bytes per row that is 36 to 4.5 MiB of payload. The pair-sized BF16 gather region is another 128 MiB at this shape. Planner savings depend on scratch sharing and the maximum live stage. The eight expert reads remain.
+5. Compare against the recorded 75,715 gathers and 151,430 quantize launches. Their 468.21 and 561.44 ms totals can overlap and the latter includes down. Require identical packed bytes, routing, weighted outputs and final IDs over repeated and permuted row indices, partial tiles, one-row and two-row verification. Measure unprofiled TTFT after the operator passes.
+
+### Keep the resident route on device
+
+Bind a stable table only after every addressed record is published and protected against replacement. Capacity for 10,240 does not prove that every entry is loaded. Use the ordinary miss path before readiness. Compare with a control holding the identical bank and leases. Record D2H count, CPU enqueue gaps, device idle, whole-step GPU time, and cleanup after cancellation. The local layer-three test found that reversing reduction changed 1,228 of 2,048 BF16 results. Keep the original accumulation order.
+
+[MonoMoE](https://arxiv.org/abs/2609.04244) suggests mapping a few tokens onto the fine N dimension and distributing work across weight tiles. [DA-MoE](https://arxiv.org/abs/2607.23099) suggests picking tile families from the actual routing histogram. Start with one-row and two-row groups, then the observed prefill distribution. Benchmark scalar, skinny and tensor-core cutovers including padding. [GC-MoE on SM120](https://arxiv.org/abs/2611.16219) is a warp-level implementation reference for consumer Blackwell. Its FP8×FP4 arithmetic is a separate numerical candidate. Once pointers and dependencies are stable, measure graph replay over route through combine. Capturing only the old stable fragments left a small opportunity.
+
+## What ordinary decode says about verification
+
+The replay covered 122,880 demands in 384 consecutive decode steps of the saved 3,964+385 trace. Each row had exactly eight distinct experts in each of 40 layers. A key includes its layer. All contiguous windows contribute, including overlapping ones. No new inference ran.
+
+| Rows | Windows | Mean unique records | Unique records per row | Repeated demands | Committed rows to break even on expert bytes alone |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 384 | 320.0 | 320.0 | 0% | 1.00 |
+| 2 | 383 | 519.0 | 259.5 | 18.9% | 1.62 |
+| 3 | 382 | 690.5 | 230.2 | 28.1% | 2.16 |
+| 4 | 381 | 840.2 | 210.1 | 34.4% | 2.63 |
+| 5 | 380 | 974.0 | 194.8 | 39.1% | 3.04 |
+| 8 | 377 | 1,315.4 | 164.4 | 48.6% | 4.11 |
+
+For two rows with one guaranteed commit, the ideal break-even acceptance is 519/320 − 1, or about 62.2%. Independent uniform choices predict 630 records per pair. The actual pair range was 412–615. The separate live fixture accepted 214/296 proposals, about 72.3%. These are different prompts. Do not combine them into a speed prediction. A shared record can still be read twice, and rejected proposals can visit different experts.
+
+Follow [Routing the Speculation](https://arxiv.org/abs/2612.32635). Record per-attempt unique expert bytes, grouped tile count, accepted prefix, draft time, verifier time, repair and terminal handling. Optimize total committed tokens divided by total time. Fit on actual speculative traces and check held-out code, reasoning and tool turns. [The direct Qwen4 H100 study](https://arxiv.org/abs/2612.17856) found no benefit for three over two draft tokens in its tested cells. Check the December 7 draft revision separately from the target. Try a draft-only low-bit head before altering the target distribution. For sampled inference retain the actual proposal probabilities and exact target correction. Never reuse rejected state as committed history.
+
+[DASH](https://arxiv.org/abs/2612.38234) and [Uno-Half](https://arxiv.org/abs/2612.33910) are December 23 and 21 research leads on Qwen3.8 Dense. DASH uses recurrent state alongside hidden activations. Uno-Half emphasizes the first draft token. Both would need new Qwen4 training and evaluation. Compare the shipped MTP and a compatible DFlash2 first. [SGLang's 5090 report](https://github.com/sgl-project/sglang/issues/56209) shows MTP beating DFlash2 on some reasoning prompts and the opposite on structured math. Verify tool penalties, EOS, QSA tails and next-state identity before widening to a tree.
+
+## Reproducing the route analysis
+
+The saved run used Euhedral grouped decode at `b5ff035a`, FP8 KV, file-backed experts, mapped PLE and zero prefix reuse. The full-cache profile uses the same grouped build. The 256K retrieval evidence is from `e0485f20`. The arithmetic and memory constraints above use the text artifact converted from [NVIDIA revision 00b1f612](https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4). Reproduce on an equivalent capture with the same counts or report a fresh sample.
+
+For each ordinary decode step, collect the eight expert IDs before grouping at each layer. Check 320 unique (layer, expert) keys, exactly one demand per routing slot and contiguous step numbers. For window width w, union those sets over steps i through i+w−1. Slide one step and average the cardinality over all 385 − w windows. Divide by 320w to get the fraction of logically distinct records. Use one minus that fraction for the repeated share. The independent uniform reference is 40 × 256 × (1 − (1 − 8/256)ʷ). For the chronological split in the [allocation analysis](quantization.md), use the same validated keys.
+
+A duplicate-key check matters because the same numeric expert ID at different layers addresses different weights. Actual measured device traffic may differ because of cache hits, repeat loads across tiles and different arithmetic paths. The private trace and prompts are excluded from the public results.
