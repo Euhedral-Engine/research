@@ -79,6 +79,17 @@ The wide operator used 1,050,624 packed bytes per projection versus 2,097,152 BF
 
 A separate cutover run passed the same exact integer checks. At one row the BF16 and W8A8 pair took 5.431 and 14.382 µs. At 16 rows they took 12.361 and 14.485 µs. At 17 rows the BF16 launch changed and the pair took 18.738 and 14.517 µs. This isolated crossover uses the promoted BF16 launch geometry. A model comparison can start with the confirmed wide shapes and a larger threshold to limit the mixed arithmetic to eligible prefill chunks.
 
+The isolated shared down and GDN Z wide runs passed the same integer checks. Their timings include activation packing, integer GEMM and the BF16 epilogue for one projection.
+
+| Projection and rows | Tuned BF16 µs | W8A8 µs | W8A8 scratch bytes before 8 MiB library workspace |
+|---|---:|---:|---:|
+| Shared down, 4,096 | 61.572 | 45.132 | 35,667,968 |
+| Shared down, 7,936 | 113.784 | 100.060 | 69,106,688 |
+| GDN Z, 4,096 | 447.006 | 166.159 | 75,513,856 |
+| GDN Z, 7,936 | 1,730.726 | 361.211 | 146,308,096 |
+
+At 7,936 rows the GDN Z operator saved more time than either shared-expert arm and used more workspace. Its native recurrent state still needs a drift and held-out sequence test. Treat these runs as operator controls with fixed inputs.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
@@ -205,6 +216,8 @@ Using the measured 4-bit gate/up payload sizes with the same native down gives a
 | 256 MiB | 2 | 587 |
 
 At zero additional workspace, finer allocation admits only 75 more W64 experts than the whole-layer assignment. It also needs width-aware dispatch within a layer. Compare a uniform W56 bank with whole-layer selection at measured peak workspace and matched bytes before adding per-expert size classes. The payload measurements come from two experts and supply no whole-bank quality estimate.
+
+A native SM120 witness used 14 selected input rows from the two encoded W56 records. Direct BF16 decoding matched on-the-fly results to materialized Split4. Fused W56 MMA matched separate gate and up MMA halves, including FP32 partials, BF16 SwiGLU, activation codes and scales, and native down output. DP4A down also matched the scalar native control. All guards passed. Cache-hot one-row timing measured 18.459–18.460 µs with materialization on each invocation, 16.409 µs with direct BF16 decoding, 16.412–16.417 µs for separate W56 halves, and 12.318–12.320 µs for fused W56. Every arm timed the activation transforms and native down. A reference using already reconstructed logical BF16 weights took 8.225–8.229 µs. It measures a different memory layout with no unpack cost. Compare matched native W4A4 and rotating addresses before inferring a serving win.
 
 #### EXL3 gate/up on two official BF16 experts
 
