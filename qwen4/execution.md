@@ -40,7 +40,18 @@ A scratch overlay on `9c89682c` reused compiled CUDA modules across two processe
 
 The first verifier expected a log entry before logging was initialized. The corrected check derived the cache namespace from the package manifest and verified ten misses and atomic installs on the original cold run. The warm process read all ten entries without changing their bytes. Symbol resolution, placement, generated IDs and shutdown accounting matched.
 
-The measured saving was 62.223 s to runtime readiness. Request time after startup stayed close. Repeat without tracing and with ordinary driver caching. Check that a changed package, compiler or target invalidates incompatible entries and that missing or unusable entries fall back to compilation.
+This traced comparison saved 62.223 s to runtime readiness with driver caching disabled. It measures a cold compile against a warm application cache. Normal restarts have a different baseline.
+
+**Normal driver caching.** On `cb2ec62d`, starting with both caches empty and application caching disabled took 42.574 s to runtime readiness. The next process populated all ten application entries in 8.485 s using a primed driver cache. Each untraced comparison process below started with a separate copy of the same 34-entry NVIDIA driver cache. All used the same 3,964 + 128 fixture and reproduced the archived greedy IDs with zero measured expert transfers.
+
+| Pair and application cache | Catalog s | Model ready s | Runtime ready s | TTFT s | Decode tokens/s | Request s |
+|---|---:|---:|---:|---:|---:|---:|
+| First, reused | 0.450 | 7.351 | 7.569 | 0.599 | 103.01 | 1.832 |
+| First, disabled | 0.750 | 8.824 | 9.084 | 0.853 | 108.51 | 2.023 |
+| Reverse, disabled | 0.700 | 6.539 | 6.655 | 0.543 | 108.33 | 1.715 |
+| Reverse, reused | 0.220 | 6.500 | 6.720 | 0.587 | 90.76 | 1.986 |
+
+The catalog loaded 300 and 480 ms faster with application caching. Runtime readiness improved by 1.515 s in the first pair and took 65 ms longer in reverse. A separate traced warm start opened all ten entries read-only with identical file hashes. Keep the measured catalog improvement separate from whole-startup claims. Repeat with cold and primed driver caches, isolating initialization outside catalog loading. The application cache is retained for the next batch. The source tree at `1a942ab2` matches the measured revision.
 
 ### Pack once before top-k consumers
 
@@ -193,6 +204,19 @@ Each scratch comparison used a single binary based on `11a37798` and separate fr
 
 The full-model candidate changed only the three eligible shapes in complete 7,936-row chunks. The paired harness independently counted 444 targeted launches at 32K and 1,776 at 128K. The first harness wrote TTFT in the first-token count field. The corrected comparison used fresh controls. Prefill rose from 5,780.72 to 6,307.15 tokens/s at 32K and from 5,482.73 to 6,123.19 at 128K. At 128K the last 31 decode intervals fell from 97.33 to 72.39 tokens/s despite unchanged decode dispatch. Repeat in reverse order before projecting longer responses. Compare both prefill changes together against each one alone.
 
+### Whole layer submission
+
+A separate scratch binary at `f1a637f9` submitted the block, resident expert stages and final hyperconnection injection together for each decode layer. The split control already submitted the two expert branches and their join together. Both modes used the same FP8 KV fixtures and reproduced all 128 generated IDs without measured expert transfers. Each process ran 4K followed by 32K.
+
+| Workload | First arm | Decode tokens/s, split → whole | Request s, split → whole |
+|---|---|---:|---:|
+| 4K | Split | 107.69 → 102.46 | 1.851 → 1.835 |
+| 32K | Split | 97.95 → 97.43 | 5.702 → 5.915 |
+| 4K | Whole | 108.20 → 108.46 | 1.725 → 1.767 |
+| 32K | Whole | 92.19 → 100.71 | 5.793 → 5.807 |
+
+Neither workload showed a decode gain in both orders. At 32K both whole-layer requests took longer. Keep the expert-only submission.
+
 ### Combined prefill results
 
 Runtime `48709311` combined compact weighting, shared BF16 inputs and the [singleton arithmetic fix](quantization.md#split-prefill-check). The two commits through `9c89682c` added tests only. This batch merged into the integration branch at `05582b2f`. All four runs used automatic memory sizing, up to 7,936 rows, 10,240 published experts, FP8 KV, mapped n-grams and a 12 GiB host cap. Greedy IDs and prompt partitions matched the [archived automatic runs](execution.md#adaptive-prefill-results). Measured expert transfers and tracked device bytes at shutdown were zero.
@@ -227,9 +251,21 @@ At 32K, prefill rose from 5,836.40 to 6,936.79 tokens/s. The same 47,593 logical
 
 At 128K, prefill rose from 5,473.74 to 6,988.30 tokens/s. Counted expert submissions fell from 490,373 to 4,760 across 680 layer joins while preserving all 40,960,000 pairs, prompt positions and 64 output IDs. Neither arm transferred experts during measurement. The last 16 decode intervals reached 93.34 and 96.45 tokens/s.
 
+### Paired expert tiles
+
+An SM120 scratch operator reused a single weight fragment across two 16-row tiles of the same expert, keeping independent accumulators and the existing reduction order. The recorded 7,936-row shape had 63,488 pairs across 233 experts. It allowed 1,977 paired blocks and 109 unpaired tiles out of 4,063 tensor-core tiles. Packed inputs and weights were generated. The 313-pair short control and wide shape matched scratch and output bytes after each stage. Tail sentinels and a one-bit negative control passed.
+
+| Median CUDA graph replay | 16 rows ms | Paired rows ms |
+|---|---:|---:|
+| Gate/up | 3.778 | 2.171 |
+| Down | 1.259 | 1.065 |
+| Gate/up, packing and raw down output | 5.112 | 3.278 |
+
+The combined operator ran 1.56× faster. It ends before route weighting and ordered combine. Test actual model weights and complete requests, including short spans without partners, before assigning a serving gain.
+
 ### Grouped prefill results
 
-The production path at `14501be1` used the full 10,240-expert bank, automatic device sizing, 7,936-row prefill and FP8 KV. The subsequent `c509476b` batch also submits both resident decode branches and their join together and rejects invalid router rows. Both router device tests passed. The timings below exclude startup. Every listed arm matched archived greedy IDs with zero measured expert cache claims, transfers or tracked bytes at shutdown.
+The production path at `14501be1` used the full 10,240-expert bank, automatic device sizing, 7,936-row prefill and FP8 KV. The subsequent `c509476b` batch also submits both resident decode branches and their join together and rejects invalid router rows. Both router device tests passed. The batch merged into the integration branch at `34c82ee2`. The timings below exclude startup. Every listed arm matched archived greedy IDs with zero measured expert cache claims, transfers or tracked bytes at shutdown.
 
 | Revision | Input + output | Request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
 |---|---|---:|---:|---:|---:|---:|
@@ -244,7 +280,19 @@ The 4K and 32K cases shared a process with separate starts. The 64K and 128K cas
 
 The cancellation check retired a single 7,936-row chunk without output, then served a fresh 32K request. A trace counted 240 grouped launches in the canceled chunk, 1,200 in the five fresh chunks and none during ordinary decode. At 20 GiB the 7,704-slot fallback matched both requests using the original indexed route, with 10,704 and 4,819 transfers.
 
-**N-gram readiness.** From the first prompt embedding to the first decode embedding, the traced 32K request took 4,462.272 ms including 1,451.089 ms idle. Three chunks accounted for almost all of the 551.737 ms exposed before n-gram copies. Of that time, 551.659 ms elapsed before the first copy API calls. The copies themselves took 2.607 ms total. Time the file reads, row completion, pinned-buffer publication and lane scheduling separately before changing the embedding format. The trace does not establish how much of this delay is recoverable.
+**N-gram readiness.** From the first prompt embedding to the first decode embedding, the traced 32K request took 4,462.272 ms including 1,451.089 ms idle. Three chunks accounted for almost all of the 551.737 ms exposed before n-gram copies. Of that time, 551.659 ms elapsed before the first copy API calls. The copies themselves took 2.607 ms total.
+
+### Parallel read issuance
+
+A separate instrumented run on `c509476b` timed eight host read groups per chunk. Their issue intervals never overlapped. For the four full 7,936-row chunks, summed issue time was 184.504, 246.657, 189.090 and 275.421 ms. The last group to finish waited at most 5.616 ms from the end of issuance to the join on those chunks. The final 868 rows took 34.194 ms of issuance. These host intervals can overlap GPU work, so they cannot be added to the earlier CUDA trace. The instrumented and uninstrumented requests took 5.427 and 5.807 s respectively. Neither changed scheduling.
+
+The scratch comparison moved issuance onto independently scheduled host stages. The same binary served 32,612 + 128 with FP8 KV, 7,936-row capacity and all 10,240 experts published. Each arm first canceled after one full prefill chunk with no emitted tokens. The fresh requests matched all archived IDs with zero measured expert transfers and clean teardown. Both modes reserved the same 1,109,629,704 host bytes. The timing probes were off.
+
+| Run order | TTFT s, serial → parallel | Decode tokens/s | Request s | Request throughput |
+|---|---:|---:|---:|---:|
+| Serial first | 4.425 → 3.648 | 98.82 → 97.33 | 5.711 → 4.953 | +15.29% |
+
+All five prefill chunks were faster in the first pair. Verify the reverse order and longer contexts before estimating a sustained gain.
 
 ### Precomputed GDN inverse norms
 
@@ -268,7 +316,18 @@ The product planner applies the 65,535-pair bound to aggregate scratch. Eight ex
 | Automatic | 16,384 | 8 | 6,300.42 | 20.316 | 91.44 | 21.005 |
 | Capped | 7,936 | 17 | 6,139.89 | 20.847 | 97.05 | 21.496 |
 
-Both FP8 KV arms retained the full bank, reproduced all 64 IDs and had zero measured expert transfers. Cache claims fell from 163,231 to 79,758, and the extra 1,799.02 MiB of planned device memory yielded 2.34% higher request throughput. Retain the prototype for a repeat where that memory is available. The product ceiling stays at 7,936 given slower decode, the single pair and missing default-KV timing.
+Both FP8 KV arms retained the full bank, reproduced all 64 IDs and had zero measured expert transfers. Cache claims fell from 163,231 to 79,758, and the extra 1,799.02 MiB of planned device memory yielded 2.34% higher request throughput. This earlier pair predates grouped prefill.
+
+**After grouped prefill.** Revision `1920bd4c` passed the two boundary continuations with FP8 KV. The first harness rejected every expert cache hit. At 16,385 tokens the retained singleton actually uses the host route and hits eight published records in each of 40 layers. The corrected test required all 320 hits on that row alone. The 16,401-token case had no hits. Neither moved any experts.
+
+| 128,000 + 64 run order | Maximum rows | Chunks | TTFT s | Decode tokens/s | Request s |
+|---|---:|---:|---:|---:|---:|
+| Wide first, first arm | 16,384 | 8 | 18.164 | 95.70 | 18.822 |
+| Wide first, second arm | 7,936 | 17 | 16.774 | 98.81 | 17.411 |
+| Narrow first, first arm | 7,936 | 17 | 17.422 | 97.97 | 18.065 |
+| Narrow first, second arm | 16,384 | 8 | 16.583 | 96.70 | 17.234 |
+
+All four arms reproduced the archived 64 output IDs with full residency and zero measured transfers. The wider plan changed throughput by −7.49% and +4.82% respectively, a geometric mean change of −1.53%. The second arm finished sooner in both processes. The wider workspace still used another 1,799.02 MiB, so retain 7,936 for now. Revisit width after stabilizing n-gram read scheduling.
 
 ### Partial bank coverage
 
