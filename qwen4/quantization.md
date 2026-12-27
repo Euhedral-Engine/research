@@ -49,6 +49,18 @@ The layer-zero screen used a verified native capture of an unsplit 33-token prom
 
 INT8 had lower QKV and Z error on this request. E4M3FN had the lower output error, by 0.027 percentage points. The independent projection screen holds GDN state and output activation fixed. Testing the changed projections through the recurrence requires a separate comparison.
 
+### GDN W4A4 arithmetic screen
+
+The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
+
+| Projection | Positions 16–32 W4 only | Positions 16–32 A4 only | Positions 16–32 W4A4 | Forced W4A4 |
+|---|---:|---:|---:|---:|
+| QKV | 3.61% | 3.03% | 4.71% | 4.29% |
+| Z | 3.04% | 2.58% | 4.01% | 3.32% |
+| Output | 7.37% | 6.76% | 9.97% | 9.24% |
+
+The output projection receives the original gated-normalization activation. Its W4A4 error is higher than either single-side control and substantially above the two 8-bit weight-only errors. Keep the all-three-projection variant out of native trials at this quality screen. Independent prompts, selective projection choices, and recurrence or retrieval drift remain open.
+
 ### Layer-zero HC weight-only screen
 
 A guarded capture at `6b85a5a4` retained exact BF16 inputs and outputs from both layer-zero HC mixers for a 33-token prefill and one forced step with FP8 KV. The output IDs remained `[16, 22]`. The validator checked all 16 phase, site and operand fields and clean retirement. CPU BF16 replay matched three of four forced projection outputs bit for bit. Its largest relative L2 residual across phases was 0.0236%.
@@ -108,6 +120,17 @@ These are projected bounds. The current static route still requires native recor
 
 NVFP4 is counted at 4.5 including group scales here. A 3.5-bit trellis label does not include all companion data. These are format proposals. The current Qwen4 importer enforces the pinned NVIDIA recipe. Use an experimental conversion and explicit metadata for changed layouts. Do not reinterpret a validated NVIDIA record.
 
+### Fixed-record format checks
+
+The repository has a dense EXL3 implementation and a Qwen3.8 writer. The tested CPU decoder independently reproduced 49,152 golden states and FP16 words across 3, 3.5 and 4 bits. The Qwen4 artifact table accounts for all 10,240 records, and both inspected layer-zero record CRCs matched. The current Qwen4 Flash-Next static route still requires the native layout.
+
+| Constant record projection | Padded stride bytes | Bank MiB | Effective bits per weight | Margin at the 20 GiB projection |
+|---|---:|---:|---:|---:|
+| EXL3 3.5 gate/up, native down | 1,519,616 | 14,840 | 3.8646 | 329.41 MiB free |
+| Native gate/up, EXL3 3.0 down | 1,581,056 | 15,440 | 4.0208 | 270.59 MiB over |
+
+The projected strides include aligned plane and segment metadata and 4 KiB record padding. They exclude additional runtime scratch. The first layout has room under the projected 4,096-row plan, pending a real encoder, mixed dispatch and planner admission. The available Basalt STQ packs use a separate codec. Start with one layer and compare against the existing native bank on held-out inputs.
+
 ### What the trace says about mixed dispatch
 
 Rank experts independently within each layer on the first 192 decode steps by count, breaking ties by numeric ID. Freeze the ranking, then score the last 192 steps. Each half comes from the same conversation. An assignment pays a second format path when both formats appear in a layer-step.
@@ -160,6 +183,20 @@ The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-
 The 16,384-row prototype on `60292d33` preserved the 16,385-token continuation but diverged on generated token seven for 16,401 prompt tokens. The failing split was 16,384 + 17 against a 7,936 + 7,936 + 529 control. Timing stopped at this failure. On `56cc69bd`, borrowing a page changed the split to 16,128 + 273. Both eight-token continuations then matched, including the 16,384 + 1 case.
 
 The wider-prompt checks measured greedy output IDs. Verify raw logits, retained state and the next decode step across partitions before using these cases to establish precision equivalence.
+
+### NF4 host PLE screen
+
+The promoted lookup was reconstructed for the archived 32,612-token prompt and the 127 output IDs that are fed back. It made 523,824 record requests spanning 284,522 distinct IDs. The CPU quantization screen compared 3,072 exact scaled FP8 records sampled across all 128 shards and three reuse strata. Positive controls covered n-gram EOS and signed wrapping, decode values and nibble packing.
+
+| NF4 group size | Packed bytes per record | Projected table GiB | Frequency-weighted relative RMSE |
+|---:|---:|---:|---:|
+| 32 | 72 | 10.73 | 8.78% |
+| 64 | 68 | 10.13 | 9.25% |
+| 128 | 66 | 9.84 | 9.57% |
+
+The FP8 control is 128 bytes per record and 19.07 GiB. Group32 reduced distinct 4 KiB pages by 0.84% on this fixture while preserving the request count. A page-aligned layout that prevents straddling reduced the distinct-page count by 2.18%, using 10.90 GiB. Group128 crossed the pinned pool boundary at 7,936 prompt rows, from eight 2 MiB loans to eight 1 MiB loans. Padding records to 16-byte alignment would erase that crossing.
+
+With the current host planner, the table can be pinned once the full expert store fits in host RAM. Group32 lowers the combined resident threshold to about 28.62 GiB before runtime workspace, from 36.96 GiB with FP8. The 12 GiB test therefore keeps the same file-backed placement and device slots. A linear upload model would save about 1.10 ms from the prior 2.517 ms trace, before expansion and record quality are considered. This CPU test measures record distortion and projected bytes, with model quality and serving cost still open.
 
 ## Calibration and search order
 

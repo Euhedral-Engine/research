@@ -400,6 +400,19 @@ All five prefill chunks were faster in the first pair. The reverse order confirm
 
 On `f5c36b62` the same cancellation and fresh-request trace showed 91.098 ms of exposed wait, down from 551.737 ms. Of the remaining wait, 91.027 ms preceded the upload calls. The copies took 2.517 ms total. Eliminating all remaining wait would save about 1.8% of the separately timed 5.076 s request if the trace were representative. Defer further buffering on this workload.
 
+### Exact n-gram read locality
+
+Replaying the frozen prompt and continuation IDs with the production split and hash counts duplicate requests for the same immutable record. A part-local gather can reuse a record while preserving consumer order and continuing to issue eight parts independently. The quantum and request columns are upper bounds for reuse across increasingly long lifetimes.
+
+| Context fixture | Reads avoided in each part | Reads avoided in each quantum | Reads avoided across request |
+|---|---:|---:|---:|
+| 4K | 9.48% | 17.86% | 18.60% |
+| 32K | 25.07% | 37.21% | 45.68% |
+| 64K | 31.88% | 45.23% | 54.54% |
+| 128K | 25.94% | 38.06% | 53.71% |
+
+Within each part, coalescing the remaining reads into spans on the same 4 KiB page eliminated only another 0.05–0.12% of read submissions. Span payload increased by 0.6–1.2%. Reading whole pages would increase payload by about 32 times. The locality replay counts read calls and payload, with request timing, asynchronous lifetime checks and the cost of duplicate indexing pending.
+
 ### Resident prefill results
 
 The packaged build at `f5c36b62` includes the startup cache and parallel n-gram reads for fully resident prefill of at least 512 rows. Revision `6cfb298d` adds paired expert tiles and has the same tree as `8bc59777`. The combined package at `01ffc174` adds explicit prefill placement and signed integer decode. The combined revision merged into integration at `f25c4765` with an identical source tree. All three used automatic sizing with all 10,240 expert slots, FP8 KV and 7,936-row capacity. Each run matched archived greedy IDs with zero expert transfers during the request. Startup is excluded.
@@ -453,6 +466,8 @@ The two slower runs had different timing patterns. The packaged run lagged throu
 | Release selector, one row | 120.91 | 119.67 | 121.38 | 119.56 |
 
 The four packaged receipts use the same prompt and output IDs, the same prefill partitions, and zero measured expert transfers. The admission-to-retirement time rose across all four windows in the uncanceled package. The larger post-cancellation slowdown began in the third window, where mean admission-to-retirement rose to 10.219 ms from 8.570 ms in the earlier package. The gap between quanta stayed in the tens of microseconds. The added time was within individual quanta in both cases. No sampled hardware thermal slowdown flag was active. The two-second GPU samples cannot resolve timing changes inside a decode window.
+
+The optional resident GDN graph cache holds one stable key per eligible layer and its capacity equals that layer count. The compared eager 32K runs had replay disabled. An LRU versus LFU test needs a workload with graph eviction pressure.
 
 #### Isolated fresh 32K on main
 
@@ -602,3 +617,10 @@ A duplicate-key check matters because the same numeric expert ID at different la
 The archived 512-output fixture has 511 causally aligned recorded proposals. Replaying acceptance on CPU gives 214 accepts, 82 rejects and one terminal step. A minimal four-output script rejects at position 512 and then accepts at 513, followed by an ordinary forced step to expose state drift. An intentionally shifted proposal sequence failed the alignment check. The offline schedule has no device timing.
 
 The promoted ordinary path uses one-row static expert routing, while the available verifier graph uses host routing. A resident scratch verifier needs row-local route status checked for both rows before commit, ordered outputs, and rejection repair through the same sequence owner. The 296 attempts must average less than `510 / (296 × ordinary tokens/s)` seconds including proposal and repair when terminal step time is equal. That is 12.92 ms at an illustrative 133.40 ordinary tokens/s. Count unique expert records for actual proposals, including rejected work. The ordinary 519-key average does not describe counterfactual second rows. Comparing two actual drafts requires three verified rows and a corresponding prefix repair path.
+
+
+### Tiled QSA selection proof
+
+A CPU merge of local top-512 lists returned the full reference set in ascending block ID order for all 657 selecting rows of the archived layer-3 score fixture, including 16 cutoff ties. It also passed 528 synthetic comparisons through 65,536 visible blocks, including future positions filled with invalid high scores. The ordering used higher score, then lower block ID. The CPU proof clamps scores to match device selection, excludes incomplete and future blocks, and uses recorded scores as input.
+
+For 2,048-block tiles at a 32K boundary, the projected global intermediate is 16 KiB per row as 32-bit scores plus IDs, compared with 32 KiB for the full score row. At 128K the corresponding sizes are 64 and 128 KiB. These bounds exclude tile-local score staging, merge reads and launch cost. A separate read-once selector staged 8,192 score keys in shared memory and kept the existing radix passes and output order. It matched the promoted kernel and independent ranking reference in all 200 device checks. Across one and 128 query rows with tied and signed score distributions, median differences stayed within 0.02 microseconds. The candidate increased shared memory from 1,164 to 33,932 bytes per CTA. Keep the existing selector. The separate tiled score and merge path still needs a device trial.
