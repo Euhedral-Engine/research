@@ -25,9 +25,22 @@ The 6.845 s traced repeat prefill at full residence supersedes the earlier 1.067
 | Scalar expert projections | 381.73 | 5.58% | 6.84× |
 | QSA and indexing | 312.35 | 4.56% | impossible alone here |
 
-A 2× gain over the **entire** dense category with everything else held fixed would yield about 10.7% more prefill tokens/s. The head's median 0.6124 ms at roughly 30 tokens/s represents only 1.84% of the decode period. The 970 MiB matrix is worth compressing primarily for placement. Direct idle immediately before n-gram uploads was 0.041 ms warm and 162.52 ms cold. Raising the file-read depth or optimizing PLE first has little support here.
+A 2× gain over the **entire** dense category with everything else held fixed would yield about 10.7% more prefill tokens/s. The head's median 0.6124 ms at roughly 30 tokens/s represents only 1.84% of the decode period. The 970 MiB matrix is worth compressing primarily for placement. Direct idle immediately before n-gram uploads was 0.041 ms warm and 162.52 ms cold. The [later grouped trace](execution.md#grouped-prefill-results) exposed a longer wait before submission. Recheck the host path on that build.
 
 ## Execution probes that can preserve outputs
+
+### Startup module cache
+
+A scratch overlay on `9c89682c` reused compiled CUDA modules across two processes on the same SM120 GPU. Both used the same package, 3,964 + 128 workload, FP8 KV and fully published expert bank. File operations were traced and the CUDA driver cache was disabled in both arms. The catalog time is included in the readiness times.
+
+| Module cache | Catalog s | Model ready s | Runtime ready s | TTFT s | Decode tokens/s | Request s |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | 65.066 | 73.357 | 77.868 | 5.147 | 35.42 | 8.732 |
+| Reused | 0.843 | 11.057 | 15.646 | 5.285 | 35.87 | 8.825 |
+
+The first verifier expected a log entry before logging was initialized. The corrected check derived the cache namespace from the package manifest and verified ten misses and atomic installs on the original cold run. The warm process read all ten entries without changing their bytes. Symbol resolution, placement, generated IDs and shutdown accounting matched.
+
+The measured saving was 62.223 s to runtime readiness. Request time after startup stayed close. Repeat without tracing and with ordinary driver caching. Check that a changed package, compiler or target invalidates incompatible entries and that missing or unusable entries fall back to compilation.
 
 ### Pack once before top-k consumers
 
@@ -182,7 +195,7 @@ The full-model candidate changed only the three eligible shapes in complete 7,93
 
 ### Combined prefill results
 
-Runtime `48709311` combined compact weighting, shared BF16 inputs and the [singleton arithmetic fix](quantization.md#split-prefill-check). The two commits through `9c89682c` added tests only. All four runs used automatic memory sizing, up to 7,936 rows, 10,240 published experts, FP8 KV, mapped n-grams and a 12 GiB host cap. Greedy IDs and prompt partitions matched the [archived automatic runs](execution.md#adaptive-prefill-results). Measured expert transfers and tracked device bytes at shutdown were zero.
+Runtime `48709311` combined compact weighting, shared BF16 inputs and the [singleton arithmetic fix](quantization.md#split-prefill-check). The two commits through `9c89682c` added tests only. This batch merged into the integration branch at `05582b2f`. All four runs used automatic memory sizing, up to 7,936 rows, 10,240 published experts, FP8 KV, mapped n-grams and a 12 GiB host cap. Greedy IDs and prompt partitions matched the [archived automatic runs](execution.md#adaptive-prefill-results). Measured expert transfers and tracked device bytes at shutdown were zero.
 
 | Input + output | Archived request s | Combined request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
 |---|---:|---:|---:|---:|---:|---:|
@@ -191,7 +204,7 @@ Runtime `48709311` combined compact weighting, shared BF16 inputs and the [singl
 | 63,362 + 128 | 11.188 | 10.729 | 9.315 | 6,802.49 | 89.80 | 69.04 |
 | 128,000 + 64 | 22.506 | 20.101 | 19.450 | 6,580.97 | 96.81 | 95.74 |
 
-These are separate launches, so the differences describe the runs without isolating the changes. The 4K request was 93 ms slower. The earlier 128K decode slowdown did not recur. At 64K, the first and second groups of 63 intervals averaged 96.37 and 84.39 tokens/s. The last 16 averaged 69.04 versus 98.65 in the archive. Repeat 64K alone to separate context length from its position after 4K and 32K in the same process.
+These are separate launches, so the differences describe the runs without isolating the changes. The 4K request was 93 ms slower. The earlier 128K decode slowdown did not recur. At 64K, the first and second groups of 63 intervals averaged 96.37 and 84.39 tokens/s. The last 16 averaged 69.04 versus 98.65 in the archive. The [isolated grouped run](execution.md#grouped-prefill-results) below changed both process order and runtime.
 
 A separate CUDA trace counted 111 shared-input projections in the canceled first chunk, 444 on a fresh 32K request and zero during warmup or decode. At 20 GiB, the partial bank held 7,704 slots. Both fresh generations matched archived IDs with 10,704 cold and 4,819 repeat transfers. This test exercised fallback and cleanup.
 
@@ -205,11 +218,46 @@ A three-arm repeat separated compact weighting from grouping. Median operator ti
 
 The first full-model control stopped before startup because the package lacked a required NVRTC library. With the complete runtime, one scratch binary based on `11a37798` compared compact weighting against grouped prefill. Both used FP8 KV, 7,936-row capacity, the full immutable bank and unchanged device decode. They matched all 128 generated IDs and all five prompt chunks improved. Neither arm transferred expert records during measurement or retained tracked allocations at shutdown.
 
-| 32,612 + 128 | TTFT s | Decode tokens/s | Request s | Request throughput |
+| Compact → grouped | TTFT s | Decode tokens/s | Request s | Request throughput |
 |---|---:|---:|---:|---:|
-| Compact → grouped | 5.588 → 4.701 | 98.59 → 92.61 | 6.876 → 6.073 | +13.23% |
+| 32,612 + 128 | 5.588 → 4.701 | 98.59 → 92.61 | 6.876 → 6.073 | +13.23% |
+| 128,000 + 64 | 23.384 → 18.316 | 92.87 → 95.93 | 24.063 → 18.973 | +26.83% |
 
-Prefill rose from 5,836.40 to 6,936.79 tokens/s. The same 47,593 logical spans covered 10,435,840 pairs. Direct resident reads removed per-span cache claims and counted expert submissions fell from 142,979 to 1,400 across 200 layer joins. This comparison includes host scheduling, resident access and launch changes together. The last 16 decode intervals reached 98.74 and 96.61 tokens/s. Repeat on the combined build at 32K and 128K, including longer replies and cancellation.
+At 32K, prefill rose from 5,836.40 to 6,936.79 tokens/s. The same 47,593 logical spans covered 10,435,840 pairs. Direct resident reads removed per-span cache claims and counted expert submissions fell from 142,979 to 1,400 across 200 layer joins. This comparison includes host scheduling, resident access and launch changes together. The last 16 decode intervals reached 98.74 and 96.61 tokens/s.
+
+At 128K, prefill rose from 5,473.74 to 6,988.30 tokens/s. Counted expert submissions fell from 490,373 to 4,760 across 680 layer joins while preserving all 40,960,000 pairs, prompt positions and 64 output IDs. Neither arm transferred experts during measurement. The last 16 decode intervals reached 93.34 and 96.45 tokens/s.
+
+### Grouped prefill results
+
+The production path at `14501be1` used the full 10,240-expert bank, automatic device sizing, 7,936-row prefill and FP8 KV. The subsequent `c509476b` batch also submits both resident decode branches and their join together and rejects invalid router rows. Both router device tests passed. The timings below exclude startup. Every listed arm matched archived greedy IDs with zero measured expert cache claims, transfers or tracked bytes at shutdown.
+
+| Revision | Input + output | Request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
+|---|---|---:|---:|---:|---:|---:|
+| 14501be1 | 3,964 + 128 | 1.754 | 0.545 | 7,271.12 | 105.05 | 100.35 |
+| 14501be1 | 32,612 + 128 | 5.472 | 4.148 | 7,861.50 | 95.98 | 80.09 |
+| 14501be1 | 63,362 + 128 | 9.537 | 8.236 | 7,693.72 | 97.61 | 99.03 |
+| 14501be1 | 128,000 + 64 | 18.492 | 17.822 | 7,182.21 | 94.00 | 95.07 |
+| c509476b | 3,964 + 128 | 1.824 | 0.590 | 6,716.61 | 102.90 | 101.59 |
+| c509476b | 32,612 + 128 | 5.567 | 4.300 | 7,584.63 | 100.24 | 103.79 |
+
+The 4K and 32K cases shared a process with separate starts. The 64K and 128K cases each ran alone. The earlier 64K slowdown did not recur. Use the matched compact and grouped pairs above to estimate gains because the production revisions and process histories differ.
+
+The cancellation check retired a single 7,936-row chunk without output, then served a fresh 32K request. A trace counted 240 grouped launches in the canceled chunk, 1,200 in the five fresh chunks and none during ordinary decode. At 20 GiB the 7,704-slot fallback matched both requests using the original indexed route, with 10,704 and 4,819 transfers.
+
+**N-gram readiness.** From the first prompt embedding to the first decode embedding, the traced 32K request took 4,462.272 ms including 1,451.089 ms idle. Three chunks accounted for almost all of the 551.737 ms exposed before n-gram copies. Of that time, 551.659 ms elapsed before the first copy API calls. The copies themselves took 2.607 ms total. Time the file reads, row completion, pinned-buffer publication and lane scheduling separately before changing the embedding format. The trace does not establish how much of this delay is recoverable.
+
+### Precomputed GDN inverse norms
+
+C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.
+
+| Rows | Standard ms | Precompute and consume ms | Time change |
+|---:|---:|---:|---:|
+| 1 | 0.01330 | 0.02048 | +54.03% |
+| 3,964 | 1.79661 | 1.91797 | +6.75% |
+| 7,936 | 3.78267 | 4.01973 | +6.27% |
+| 16,384 | 7.86176 | 8.68866 | +10.52% |
+
+Reject this implementation. Median CUDA event time increased at every shape when both launches were counted.
 
 ### Larger prefill prototype
 
