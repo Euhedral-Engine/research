@@ -542,6 +542,8 @@ The promoted Flash-Next path starts a fresh sequence for each request and report
 
 These are payload estimates using the promoted planner geometry, with full KV pages and space for both QSA tails. The 32K KV, QSA and GDN terms match the standalone planner receipt. The estimates exclude serialization, alignment beyond KV page rounding, allocator overhead and host metadata. Sharing immutable prefix pages can avoid copying that portion for every branch. Each independent state checkpoint still needs the recurrent and convolution payload. A first branch replay should compare full and restored paths across a QSA block boundary, a KV page boundary and a changed suffix, then measure restore and save costs against skipped prefill time.
 
+A minimal CPU restore model used a 255-token checkpoint with two ordered suffixes, crossing a QSA block at 256 and a KV page at 257. Its exact private-buffer layout needs 67,480,576 padded bytes plus metadata. Four controls exercised extracted sequence-frontier methods with simulated payload, page and marker events. Restore needs an independently checked destination page table and must publish only after copy-marker confirmation. Live A/B/A replay, logits and restore cost remain open.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.

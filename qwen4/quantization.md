@@ -49,6 +49,19 @@ The layer-zero screen used a verified native capture of an unsplit 33-token prom
 
 INT8 had lower QKV and Z error on this request. E4M3FN had the lower output error, by 0.027 percentage points. The independent projection screen holds GDN state and output activation fixed. Testing the changed projections through the recurrence requires a separate comparison.
 
+### Layer-zero W8A8 arithmetic screen
+
+The same 33 prefill rows and one forced row were evaluated with per-activation-row scales in addition to per-output-weight-row scales. The CPU screen dequantized to BF16 around FP32 matmul and rounded outputs to BF16. The shared-expert comparison chained gate, up, SwiGLU, and down. Each GDN projection used its exact BF16 operand, so recurrent state remained fixed in the comparison.
+
+| Output or projection | Prefill E4M3FN | Prefill INT8 | Forced E4M3FN | Forced INT8 |
+|---|---:|---:|---:|---:|
+| Shared expert combined | 2.121% | 1.198% | 2.099% | 1.046% |
+| GDN QKV | 1.614% | 1.563% | 1.843% | 1.903% |
+| GDN Z | 1.532% | 1.296% | 1.605% | 1.360% |
+| GDN output | 2.939% | 3.968% | 2.795% | 3.055% |
+
+The shared expert favors INT8 on this fixture. GDN still shows projection-dependent behavior, with the output preferring E4M3FN in both phases. Measure standalone native kernels and carried recurrent drift before choosing a common serving format.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
