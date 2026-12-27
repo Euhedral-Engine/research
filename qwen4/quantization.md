@@ -37,6 +37,18 @@ A CPU screen used 34 archived, real layer-zero BF16 MoE inputs from one 33-token
 
 INT8 had lower error across this request's four comparisons. The screen measures one layer's weight sensitivity. Native activation quantization, packed-weight admission, performance, and held-out quality still need evaluation.
 
+### GDN weight-only screen
+
+The layer-zero screen used a verified native capture of an unsplit 33-token prompt and one forced continuation. QKV and Z used the captured GDN input. The output projection used the captured gated-normalization output, holding the recurrent computation fixed. Both 8-bit candidates used the same CPU reference with BF16 dequantized weights and per-output-row scales. CPU BF16 output differed from the captured native BF16 outputs by at most 0.013% relative L2 across these three projections.
+
+| Relative L2 error against BF16 weights | E4M3FN | Symmetric INT8 |
+|---|---:|---:|
+| QKV | 1.235% | 0.671% |
+| Z | 1.226% | 0.509% |
+| Output | 2.079% | 2.106% |
+
+INT8 had lower QKV and Z error on this request. E4M3FN had the lower output error, by 0.027 percentage points. The independent projection screen holds GDN state and output activation fixed. Testing the changed projections through the recurrence requires a separate comparison.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
@@ -68,6 +80,10 @@ In a layer-three sample of eight real routed experts, gate/up used 34–44 scale
 ### The largest record controls admission
 
 Euhedral's measured planner sizes every slot to the largest expert record. Mixing a single full-size record with smaller ones can erase the entire device saving. Host staging also uses the largest aligned record. Validate the final allocation against actual slot counts, staging buffers, pinned memory, transient peaks, scales and verifier scratch.
+
+Recomputing the 20 GiB projection from the qualified partial-bank receipt preserves the 4,096-row workspace and its existing slack. The five matrix changes save 2,242,836,480 bytes under the stated scaling layout. After charging the 123,136-byte static device table, the maximum record is **1,552,384 bytes padded to the converter's 4 KiB record boundary**. A candidate with 917,504 raw gate/up bytes and 589,828 native down bytes can place at most **44,800 bytes of companion data before the 256-byte-aligned down projection**. Adding one more byte there raises the padded stride by 4 KiB and the full bank by 40 MiB. With no extra gate/up metadata, the padded bank leaves about 409 MiB after static charges. Growing the workspace to 7,936 rows would cost another 857,456,640 bytes.
+
+These are projected bounds. The current static route still requires native record size, offsets, and layout. A full-shaped serializer control must account for the actual trellis scales, codebooks, transforms and restart fields before the planner can qualify mixed-record admission.
 
 | Candidate | Nominal expert bits before overhead | Why run it |
 |---|---:|---|
