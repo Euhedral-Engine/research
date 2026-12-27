@@ -413,12 +413,18 @@ Replaying the frozen prompt and continuation IDs with the production split and h
 
 Within each part, coalescing the remaining reads into spans on the same 4 KiB page eliminated only another 0.05–0.12% of read submissions. Span payload increased by 0.6–1.2%. Reading whole pages would increase payload by about 32 times. The locality replay counts read calls and payload, with request timing, asynchronous lifetime checks and the cost of duplicate indexing pending.
 
-The first live pairs used the same scratch executable in both modes, full expert residency, automatic prefill, FP8 KV, exact continued IDs and zero measured expert transfers. The paired signs differed. Add the opposite order at each size before deciding whether to retain the change.
+The first live pairs used the same scratch executable in both modes, full expert residency, automatic prefill, FP8 KV, exact continued IDs and zero measured expert transfers. The first 64K pair slowed with deduplication. Its reverse fresh-process pair improved. The first balanced same-runtime grant provides an additional control with order spread across six consecutive requests.
 
 | Context and order | Prefill s, off to on | Decode tokens/s, off to on | Request s, off to on |
 |---|---:|---:|---:|
 | 32K, off first | 3.319 → 3.191 | 117.76 → 120.65 | 4.397 → 4.243 |
 | 64K, on first | 6.342 → 6.521 | 119.46 → 115.77 | 7.405 → 7.618 |
+
+| 64K reverse fresh-process pair | Prefill s, off to on | Decode tokens/s, off to on | Request s, off to on |
+|---|---:|---:|---:|
+| Off first | 6.381 → 6.196 | 120.25 → 117.21 | 7.437 → 7.279 |
+
+A separate 64K grant used one warmup and six requests on the same runtime, alternating with order off, on, on, off, off, on. Exact IDs and reset checks passed on all six. Median request time was 7.554 s off and 7.284 s on. Median TTFT was 6.475 s off and 6.229 s on. The grant took 83.908 s including startup and shutdown. The complementary grant reached medians of 7.579 s off and 7.253 s on, with TTFT of 6.499 s off and 6.186 s on. It completed in 83.312 s. Across the two grants, comparing on and off at each equivalent request ordinal, all six request times improved. Request throughput gains ranged from 1.12% to 5.04%. The median-rate gains within the two grants were 3.71% and 4.49%. These results qualify the same-runtime wide resident path for production review. Keep the exact tested performance comparison when changing allocation strategy.
 
 ### Resident prefill results
 
