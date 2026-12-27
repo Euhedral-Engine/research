@@ -64,6 +64,19 @@ The shared expert favors INT8 on this fixture. GDN still shows projection-depend
 
 The native shared-gate operator also ran the two exact phase fixtures. INT8 activation codes, scales, integer accumulators and BF16 epilogue matched the integer-dot CPU oracle. At 33 input rows the promoted BF16 kernel took 11.207 µs and INT8 took 8.260 µs including activation packing and scaling. At one row BF16 took 2.733 µs and INT8 took 8.269 µs. INT8 used a cuBLAS integer GEMM, padded to 36 or four rows respectively, with an 8 MiB library workspace. Gate relative L2 against native BF16 was 1.079% in prefill and 0.855% on the forced row. Keep the existing one-row path and measure actual wide prefill before changing shared-expert dispatch.
 
+#### Wide shared expert operator
+
+Two shared gate/up projections consumed one INT8 activation pack and separate integer GEMM and scale passes. The control ran the tuned BF16 projection pair at the same row counts. Every activation code, integer accumulator and BF16 result on the INT8 path matched its numerical reference. Timing alternated arms over replicated weight addresses beyond L2. Rows repeat the captured 33 native operands to exercise wide launch shapes. Those repetitions add timing coverage only.
+
+| Input rows | Tuned BF16 µs | W8A8 µs | W8A8 scratch bytes before 8 MiB library workspace |
+|---:|---:|---:|---:|
+| 128 | 25.764 | 14.587 | 524,800 |
+| 512 | 47.860 | 22.727 | 2,099,200 |
+| 4,096 | 293.854 | 48.923 | 16,793,600 |
+| 7,936 | 576.991 | 91.497 | 32,537,600 |
+
+The wide operator used 1,050,624 packed bytes per projection versus 2,097,152 BF16 bytes. Captured prefill relative L2 was 1.079% for gate and 1.026% for up, compared with BF16. The same guarded run measured both projection arms and their packing and scaling costs. It excludes SwiGLU, down projection, model execution and serving memory placement. Gate the wide-only model variant on complete requests and independent quality.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
