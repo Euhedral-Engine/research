@@ -76,6 +76,8 @@ Rank experts independently within each layer on the first 192 decode steps by co
 | 144 | 96.51% | 22.72% |
 | 160 | 97.19% | 19.01% |
 
+The [partial-bank replay](execution.md#partial-bank-coverage) uses the same ranking for a different decision. At 128 fixed experts per layer, 95.57% of individual requests hit the subset, yet every held-out token needed at least one expert outside it. A mixed format can still serve both groups on device if they fit. Measure dispatch cost separately from host traffic.
+
 This is a locality diagnostic and an optimistic same-session test. A static checkpoint has to work across users and languages. Use counts for execution cost, then measure error from real swaps. [Routing-only allocation](https://arxiv.org/abs/2610.20826) failed to consistently beat uniform allocation on a related Qwen MoE. A rare specialist can still be important.
 
 ## Split prefill check

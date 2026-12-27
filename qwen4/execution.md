@@ -78,7 +78,7 @@ The first integrated startup test on local build `ba9b71db` published all 10,240
 
 ### Matched production results
 
-Revision `392752c2` combined static routing with shared prefill packing. Both arms used the same engine and native code, FP8 KV, 4,096-row chunks, mapped n-grams and a 12 GiB host cap. The device cap was 25 GiB for 4K and 32K, then 26 GiB. The host control settled the full expert bank before warmup. The device arm published it during startup. All pairs matched prompt, generated IDs, positions and placement. There were zero measured expert transfers and no retained device allocations at shutdown.
+Revision `392752c2` combined static routing with shared prefill packing. Both changes landed on the integration branch at `5a8b4ae9`, with device routing opt-in. Both arms used the same engine and native code, FP8 KV, 4,096-row chunks, mapped n-grams and a 12 GiB host cap. The device cap was 25 GiB for 4K and 32K, then 26 GiB. The host control settled the full expert bank before warmup. The device arm published it during startup. All pairs matched prompt, generated IDs, positions and placement. There were zero measured expert transfers and no retained device allocations at shutdown.
 
 | Prompt + output | Host → device decode tokens/s | Speedup | Host → device TTFT s | Host → device request s | Request time saved |
 |---|---:|---:|---:|---:|---:|
@@ -92,6 +92,35 @@ Each row is one matched pair with startup excluded. The original host harness re
 For a short tool response, the relevant quantity is how many decode intervals repay the extra TTFT. Divide the TTFT increase by the difference in reciprocal decode rates. The 32K pair needs roughly 33 intervals after the first token at its measured average rates. Test 16-, 32- and 64-token replies on this prompt in both orders before assuming shorter tool turns benefit.
 
 At 20 GiB the 4K fallback used host routing with 7,704 slots and demand fills. It matched all 128 IDs at 2.424 s TTFT and 23.54 decode tokens/s. Cancellation after 486 expert hits produced zero tokens and a fresh request matched the expected warmup. Keep partial-residency results separate from the fully populated comparisons.
+
+### Using spare memory for prefill
+
+The 26 GiB device arm spent 0.659 s of its 26.879 s request on the 63 decode intervals after the first token. Even eliminating all of them would save only 2.45%. Raising request throughput by 5% requires saving 1.280 s. Start with prefill for this long-input, short-output workload.
+
+A second run on `392752c2` let the planner use available device memory. It repeated the 128,000-token input, FP8 KV and 12 GiB host budget with no prefix reuse. All 64 generated IDs matched the capped arm. Both used 32 chunks, the same 10,240 resident experts and zero measured expert transfers.
+
+| GPU budget | Maximum rows | Prefill tokens/s | TTFT s | Decode tokens/s | Request s |
+|---|---:|---:|---:|---:|---:|
+| 26 GiB | 4,096 | 4,881.63 | 26.221 | 95.66 | 26.879 |
+| Automatic | 4,096 | 4,754.71 | 26.921 | 96.66 | 27.572 |
+
+The automatic run saw 30,940 MiB free at entry and 30,424.44 MiB after CUDA setup. Its 25,847.93 MiB plan already included the 700 MiB system reserve and 1,024 MiB runtime allowance. That left 4,576.51 MiB uncommitted. Peak reported use was 25,686 MiB, with at least 6,483 MiB free. Cold startup took 42.207 s separately. Tracked device allocations returned to zero. The single automatic run was 0.693 s slower with unchanged placement. Repeat in both orders before attributing that difference to budget selection.
+
+The local adaptive planner grows by 256 rows only while the full bank, routing metadata and host staging still fit. The calibrated launch allows 65,535 token-expert pairs. At top eight, 8,192 rows would require 65,536 pairs, so the largest whole-page candidate is 7,936 rows. That would cut 128K to 17 chunks. At a fixed 26 GiB the planner replay left only 10,215 expert slots at that width. Keep the bank full and use the automatic control for the comparison.
+
+Check 7,937 prompt tokens as 7,680 + 257 to avoid a new singleton. Check 8,193 as 7,936 + 256 + 1 to preserve the original singleton. Host partition tests passed. Verify greedy continuation on device before timing, given the [split-prefill drift](quantization.md#split-prefill-check). Record the actual chunk sequence because a numeric setting alone does not establish the executed width.
+
+### Partial bank coverage
+
+With 7,704 slots, rank experts by frequency separately in each layer over the first 192 decode steps and freeze that subset. Score the next 192 steps of the same 3,964 + 385 trace. A layer needs all eight selected experts. A token needs all 40 layers. This offline replay models the fixed subset alone, before any demand fills.
+
+| Fixed per layer | Slots left for fills | Demands covered | Layers fully covered | Tokens fully covered |
+|---:|---:|---:|---:|---:|
+| 128 | 2,584 | 95.57% | 72.90% | 0/192 |
+| 160 | 1,304 | 97.19% | 80.99% | 2/192 |
+| 192 | 24 | 98.19% | 86.85% | 6/192 |
+
+Ranking on just 64 steps gave zero fully covered tokens in the remaining 320 at every tested width. Avoid a strategy that restarts the whole token on any miss. Test fallback within a layer, protect slots from eviction until the device finishes reading them and measure remaining host work. The replay gives no speed or quality measurement.
 
 ### What changes for MTP
 
