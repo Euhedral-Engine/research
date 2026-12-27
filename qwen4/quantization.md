@@ -176,7 +176,9 @@ The repository has a dense EXL3 implementation and a Qwen3.8 writer. The tested 
 | EXL3 3.5 gate/up, native down | 1,519,616 | 14,840 | 3.8646 | 329.41 MiB free |
 | Native gate/up, EXL3 3.0 down | 1,581,056 | 15,440 | 4.0208 | 270.59 MiB over |
 
-The projected strides include aligned plane and segment metadata and 4 KiB record padding. They exclude additional runtime scratch. The first layout has room under the projected 4,096-row plan, pending a real encoder, mixed dispatch and planner admission. The available Basalt STQ packs use a separate codec. Start with one layer and compare against the existing native bank on held-out inputs.
+The strides include aligned plane and segment metadata and 4 KiB record padding. Additional runtime scratch is outside the projection. A CPU witness assembled two 3.5-bit gate/up records with native down at byte 928,000. It reconstructed all 4,194,304 gate/up BF16 values against the decoded trellis reference and preserved the native down bytes and scales exactly. Both records used the 1,519,616-byte stride. The scratch reader rejected 34 malformed or out-of-bounds cases. An address-only control passed 1,280 ordered top-eight calls through a shuffled 10,240-slot map. The two records and the address simulation establish a layout bound. Mixed native dispatch and planner admission still need a device check.
+
+At 4,096 rows with eight routes, materializing both expert-specific FP16 input transforms would require 256 MiB before partial reductions. Measure actual live workspace and include transform, projection, SwiGLU and native down in the operator timing. Recheck activation calibration on the changed SwiGLU output. The available Basalt STQ packs use a separate codec.
 
 #### EXL3 gate/up on two official BF16 experts
 
@@ -187,7 +189,7 @@ The dense quantizer encoded gate and up independently for layer-zero experts 116
 | 116, 13 vendor-selected later positions | 9.28% | 9.05% | 8.13% |
 | 93, sole vendor-selected position 0 | 9.38% | 8.67% | 8.31% |
 
-All rows come from one conversation. Expert 93's evaluation position precedes calibration, which uses the same prefix. These are weight-only projections with fixed captured inputs and a native down control. The encoder time measures offline conversion. Routed native execution, record assembly, device admission and independent quality remain open.
+All rows come from one conversation. Expert 93's evaluation position precedes calibration, which uses the same prefix. These are weight-only projections with fixed captured inputs and a native down control. The encoder time measures offline conversion. Routed native execution, device admission and independent quality remain open.
 
 ### What the trace says about mixed dispatch
 
@@ -281,3 +283,5 @@ On the same two triplets, nearest legal E2M1 rounded to different nibbles for 26
 | 93 | Position 0 only | 9.38% | 9.77% |
 
 For expert 116, fixed-input down error rose from 7.30% to 9.54%, while gate and up errors fell. These samples share one conversation. Later rows include the fit prefix, and the rare position 0 precedes the fit rows. This rejects the tested full-triplet fit on this split. A separate K16 error-feedback screen held E4M3 scales and the native down projection fixed. It used the same shared-input rows 1–15 and two predeclared ridge levels, 0.1 and 1.0 of the mean Gram diagonal. Both settings reduced calibration-row error. On the 13 later vendor-selected rows for expert 116, combined error moved from 9.28% to 9.43% and 9.21% respectively. On expert 93's sole vendor-selected row it moved from 9.38% to 9.09% and 9.45%. The different preferred settings and dependent sample leave the gain unqualified. Independent prompt coverage and fitting down separately remain open.
+
+An independent 4K decode trace recorded 3,072 layer-zero picks across 384 positions. Of 256 experts, 201 appeared and 46 were picked one to three times. Expert 93 had no picks and expert 116 had four. The trace has route IDs without input activations or routing coefficients. The refit still needs paired captures on disjoint conversations. The frozen capture plan allocates up to 457 mixed rows across two calibration and two held-out conversations, with a route census across the complete prompts and decode windows.
