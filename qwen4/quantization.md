@@ -76,6 +76,14 @@ Rank experts independently within each layer on the first 192 decode steps by co
 
 This is a locality diagnostic and an optimistic same-session test. A static checkpoint has to work across users and languages. Use counts for execution cost, then measure error from real swaps. [Routing-only allocation](https://arxiv.org/abs/2610.20826) failed to consistently beat uniform allocation on a related Qwen MoE. A rare specialist can still be important.
 
+## Split prefill check
+
+The 33-token control and a 17+16 split produced identical hidden outputs across all 40 layers and identical prompt and forced-continuation logits. With the same input, placement and workspace, 16+16+1 changed the greedy prompt choice. The first 32 rows still matched. At the singleton tail, embedding, PLE and first GDN input agreed. The first observed difference was 40 of 2,048 GDN output values at layer zero, followed by 607 of 2,048 MoE input values. This appears before sparse attention.
+
+A first recurrence experiment was refused for missing chunk workspace. The corrected rows-mode experiment restored the greedy choice while leaving 4,747 of 8,192 layer-zero tail values different. The full prompt and continuation logits both failed equality. Compare the GDN substages before attributing this to the recurrence or to weight precision. Keep the split case as a control for all candidate formats.
+
+The matched FP8-QSA vendor reference and native continuation agreed on the top three after forcing the same token, with vendor-to-native KL 0.000136. The vendor reference recomputed all 34 rows. This comparison leaves incremental parity and live rollback open, even with the separate 256K retrieval success.
+
 ## Calibration and search order
 
 1. Pin BF16, NVIDIA, tokenizer, chat template and draft revisions. Keep prompt IDs fixed. Compare BF16 reference, matched FP8-KV reference, current served target, and candidate on identical teacher-forced prefixes. Resolve unexplained reference drift before interpreting small changes.

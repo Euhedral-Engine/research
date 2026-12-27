@@ -39,6 +39,19 @@ The converter checks gate/up bit equality and per-layer input scale identity acr
 4. For 4,096 rows the first pack falls from 32,768 logical packs to 4,096. At 1,024 code plus 128 scale bytes per row that is 36 to 4.5 MiB of payload. The pair-sized BF16 gather region is another 128 MiB at this shape. Planner savings depend on scratch sharing and the maximum live stage. The eight expert reads remain.
 5. Compare against the recorded 75,715 gathers and 151,430 quantize launches. Their 468.21 and 561.44 ms totals can overlap and the latter includes down. Require identical packed bytes, routing, weighted outputs and final IDs over repeated and permuted row indices, partial tiles, one-row and two-row verification. Measure unprofiled TTFT after the operator passes.
 
+### Shared packing results
+
+In four operator cases on the scratch build, direct packing from the original BF16 row and shared indexed packing matched the existing gather path through ordered combination for all 2,120 routed pairs. Only the first row came from a real layer-three sample. The larger cases exercised deterministic variants and partial tiles. All 14 malformed cases were refused. Reversing the reduction changed 1,228 of 2,048 BF16 outputs. The diagnostic readbacks preclude a timing comparison between these operator variants.
+
+The timed test used the original gather and the shared indexed variant on a single warmed bank. It ran gather, indexed, indexed, gather in one process with a 25 GiB GPU cap, FP8 KV, mapped PLE and 10,240 resident experts. Each request consumed 32,612 prompt tokens in eight chunks with zero prefix reuse. All four produced the same 128 IDs and 116,355 expert hits with no expert transfers. The indexed path ran 320 shared packs, one per layer per chunk, reusing up to 4.5 MiB of existing gather storage.
+
+| First arm in pair | Gather prefill tokens/s | Indexed prefill tokens/s | Throughput gain | Gather request s | Indexed request s |
+|---|---:|---:|---:|---:|---:|
+| Gather | 4,313.40 | 5,289.70 | 22.634% | 12.658 | 11.379 |
+| Indexed | 4,736.53 | 5,328.81 | 12.505% | 11.959 | 11.055 |
+
+All 16 paired chunks improved. Use the smaller gain for planning because the initial gather arm was slower than its repeat. The measurement includes scheduling and launch changes. Ordinary decode was unchanged by design and varied in both directions. The direct per-pair packing alternative has operator parity only. Qualify the integrated path with prebuilt kernels, cancellation, cold demand loading and matched 20 and 25 GiB placements.
+
 ### Keep the resident route on device
 
 Bind a stable table only after every addressed record is published and protected against replacement. Capacity for 10,240 does not prove that every entry is loaded. Use the ordinary miss path before readiness. Compare with a control holding the identical bank and leases. Record D2H count, CPU enqueue gaps, device idle, whole-step GPU time, and cleanup after cancellation. The local layer-three test found that reversing reduction changed 1,228 of 2,048 BF16 results. Keep the original accumulation order.
@@ -58,6 +71,10 @@ December 26, 2026. A scratch driver on the `e0485f20` archive used a 25 GiB devi
 All generated IDs matched the archived controls. Neither arm transferred or evicted experts during measurement. All three trials refused incomplete publication, exercised cancellation and forced status failure, then released the leases and returned tracked device bytes to zero. The experiment removed 760 graph nodes per row together with intermediate callbacks, planning, readbacks and cache requests. The paired result measures their combined effect.
 
 The 99.30 tokens/s result spans only 127 decode intervals. Later segments of the longer trials varied from 59.7 to 86.2 tokens/s. Prefill followed its original path. Check production startup, partial-bank fallback, cancellation, shutdown and 32K, 64K and 128K rates before extrapolating. Reprofile the head because its earlier 0.6124 ms would occupy about 4.5% of a 74 tokens/s step if unchanged.
+
+The longer scratch trials slowed inside the active graph. In the host-first trial the device arm's first and last windows averaged 9.96 and 16.72 ms from admission to retirement. The reverse order showed 9.78 and 13.59 ms. Gaps between quanta stayed below 0.07 ms on average in each window. These timestamps include both GPU work and scheduling. Profile both before choosing another capture boundary.
+
+The first integrated startup test on local build `ba9b71db` published all 10,240 records and reproduced the 512 reference IDs with zero expert traffic during the request. Decode reached 101.85 tokens/s, TTFT was 0.387 s and the request took 5.404 s. Startup took 37.922 s separately, including 27.12 s of module compilation and 3.393 s of bank publication. All leases retired and tracked memory returned to baseline. This single device arm has no matched production control yet. The 32K, 64K and 128K comparisons remain open.
 
 ### What changes for MTP
 
