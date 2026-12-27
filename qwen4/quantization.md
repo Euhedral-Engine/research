@@ -62,6 +62,8 @@ The same 33 prefill rows and one forced row were evaluated with per-activation-r
 
 The shared expert favors INT8 on this fixture. GDN still shows projection-dependent behavior, with the output preferring E4M3FN in both phases. Measure standalone native kernels and carried recurrent drift before choosing a common serving format.
 
+The native shared-gate operator also ran the two exact phase fixtures. INT8 activation codes, scales, integer accumulators and BF16 epilogue matched the integer-dot CPU oracle. At 33 input rows the promoted BF16 kernel took 11.207 µs and INT8 took 8.260 µs including activation packing and scaling. At one row BF16 took 2.733 µs and INT8 took 8.269 µs. INT8 used a cuBLAS integer GEMM, padded to 36 or four rows respectively, with an 8 MiB library workspace. Gate relative L2 against native BF16 was 1.079% in prefill and 0.855% on the forced row. Keep the existing one-row path and measure actual wide prefill before changing shared-expert dispatch.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
