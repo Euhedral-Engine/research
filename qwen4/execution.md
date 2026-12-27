@@ -199,6 +199,8 @@ The last four rows are parts of the pre-entry delay. Most of the extra time appe
 
 At the archived 80.08 tokens/s and 6.904 s request time, 5% higher throughput requires saving 0.595 ms per interval for decode alone or 2.589 ms across each of 127 intervals for the complete request if prefill is unchanged.
 
+A later CUDA activity probe used the promoted eager path and the natural prelude control. The recorder-off arm matched all 128 output IDs with zero expert transfers. It reached 118.20 decode tokens/s with no sustained slow window. The recorder-on arm stopped before model load when CUPTI returned status 15 while enabling hardware timestamps. That arm yielded no device activity comparison. Hardware configuration support and the intermittent slowdown remain open.
+
 ### Paired runtime screens
 
 Each scratch comparison used a single binary based on `11a37798` and separate fresh starts for the control and candidate. All used FP8 KV, a 12 GiB host cap, a full 10,240-expert bank, device routing and 7,936-row maximum chunks. Each matched the archived greedy IDs, prefill positions and hit counts with zero measured transfers and no tracked device allocations after shutdown. The arrows always run from control to candidate. Request throughput excludes startup.

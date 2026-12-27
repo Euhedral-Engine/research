@@ -77,6 +77,8 @@ Two shared gate/up projections consumed one INT8 activation pack and separate in
 
 The wide operator used 1,050,624 packed bytes per projection versus 2,097,152 BF16 bytes. Captured prefill relative L2 was 1.079% for gate and 1.026% for up, compared with BF16. The same guarded run measured both projection arms and their packing and scaling costs. It excludes SwiGLU, down projection, model execution and serving memory placement. Gate the wide-only model variant on complete requests and independent quality.
 
+A separate cutover run passed the same exact integer checks. At one row the BF16 and W8A8 pair took 5.431 and 14.382 µs. At 16 rows they took 12.361 and 14.485 µs. At 17 rows the BF16 launch changed and the pair took 18.738 and 14.517 µs. This isolated crossover uses the promoted BF16 launch geometry. A model comparison can start with the confirmed wide shapes and a larger threshold to limit the mixed arithmetic to eligible prefill chunks.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
