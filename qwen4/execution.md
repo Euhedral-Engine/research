@@ -331,6 +331,8 @@ The measured savings of about 1.47–1.57 ms per decode interval are close to th
 
 The long-context control uses the same 459e9c47 pipeline runner and a native source tree that differs in two template arguments. These switch the static one-row gate/up and down kernels back to scalar math. The installed manifests differ only at that header. Offline SM120 compilation compared all 55 Qwen4 function bodies and found changes in only those two kernels. The ordinary DP4A build matched every function body from a prior 64K serving cache. This isolates the code difference for the next 64K and 128K comparisons. Serving parity and speed for the scalar control remain open.
 
+An exact 64K serving pair changed only the two loaded indirect projection bodies. Both arms retained the full expert bank, FP8 KV, 7,936-row prefill, 689,987 wide n-gram reads and all 128 archived IDs. Scalar to DP4A decode moved from 99.69 to 105.48 tokens/s, TTFT from 6.496 to 7.006 s and full request time from 7.770 to 8.210 s. Fresh-process startup also varied, from 40.776 to 55.163 s. Reverse order is pending.
+
 ### Combined prefill results
 
 Runtime `48709311` combined compact weighting, shared BF16 inputs and the [singleton arithmetic fix](quantization.md#split-prefill-check). The two commits through `9c89682c` added tests only. This batch merged into the integration branch at `05582b2f`. All four runs used automatic memory sizing, up to 7,936 rows, 10,240 published experts, FP8 KV, mapped n-grams and a 12 GiB host cap. Greedy IDs and prompt partitions matched the [archived automatic runs](execution.md#adaptive-prefill-results). Measured expert transfers and tracked device bytes at shutdown were zero.
