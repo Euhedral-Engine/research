@@ -426,6 +426,15 @@ At 32K prefill throughput increased 4.02% and 5.05% across the two orders. The l
 
 A separate 64K grant used one warmup and six requests on the same runtime, alternating with order off, on, on, off, off, on. Exact IDs and reset checks passed on all six. Median request time was 7.554 s off and 7.284 s on. Median TTFT was 6.475 s off and 6.229 s on. The grant took 83.908 s including startup and shutdown. The complementary grant reached medians of 7.579 s off and 7.253 s on, with TTFT of 6.499 s off and 6.186 s on. It completed in 83.312 s. Across the two grants, comparing on and off at each equivalent request ordinal, all six request times improved. Request throughput gains ranged from 1.12% to 5.04%. The median-rate gains within the two grants were 3.71% and 4.49%. These results qualify the same-runtime wide resident path for production review. Keep the exact tested performance comparison when changing allocation strategy.
 
+The bounded serving implementation uses two arrays, in-place sorting and first-occurrence issue order. It applies to resident FP8 chunks with more than 4,096 actual rows. Two complementary warm 64K grants used the same ordering controls and completed in 85.060 and 85.211 s including startup and shutdown. All twelve requests passed exact continuation, reset and zero expert transfer checks. The scratch comparison used a switch to select either arm.
+
+| 64K order | Median TTFT s, off to on | Median request s, off to on | Request throughput gain |
+|---|---:|---:|---:|
+| Off first | 6.410 → 6.260 | 7.478 → 7.355 | 1.68% |
+| On first | 6.413 → 6.261 | 7.483 → 7.355 | 1.74% |
+
+At equivalent request ordinals the bounded implementation improved request throughput by 0.84–3.53% in all six comparisons. A separate 32K issue witness counted 391,754 prefill reads, down 24.92% from 521,792. The 868-row tail kept its 13,888 direct reads and decode kept 2,032 reads. The final automatic release build matched all 128 continuation IDs with chunks of 7,936, 7,936, 7,936, 7,936 and 868 rows. It used FP8 KV, retained all 10,240 expert slots with zero measured movement, admitted 1,108,613,896 bytes of host workspace and other host placement, and left at least 6,863 MiB device memory free. The guard accepted the 44.304 s full run. This single release check measured 3.187 s TTFT and 119.86 decode tokens/s.
+
 ### Resident prefill results
 
 The packaged build at `f5c36b62` includes the startup cache and parallel n-gram reads for fully resident prefill of at least 512 rows. Revision `6cfb298d` adds paired expert tiles and has the same tree as `8bc59777`. The combined package at `01ffc174` adds explicit prefill placement and signed integer decode. The combined revision merged into integration at `f25c4765` with an identical source tree. All three used automatic sizing with all 10,240 expert slots, FP8 KV and 7,936-row capacity. Each run matched archived greedy IDs with zero expert transfers during the request. Startup is excluded.
