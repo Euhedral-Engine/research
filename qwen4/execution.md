@@ -252,7 +252,7 @@ On the packed DP4A build `90d18344`, both controls set `kernels.graphs.captures-
 | Eager | 0.481 → 0.457 | 130.18 → 133.02 | 1.457 → 1.411 | +2.19% | +3.22% | +2.81% |
 | Replay | 0.434 → 0.433 | 129.51 → 132.46 | 1.415 → 1.392 | +2.28% | +1.64% | +0.94% |
 
-Keep replay opt-in. The default setting of zero skips recording and its host allocation. The [combined build](execution.md#packaged-bf16-decode) verifies the graph contents with specialized BF16 kernels. A matched timing comparison with both changes enabled remains open.
+Replay merged as an opt-in feature. The measured 30-key working set fit without eviction, so keep LRU until a workload exceeds the available entries. The default setting of zero skips recording and its host allocation. The [combined build](execution.md#packaged-bf16-decode) verifies the graph contents with specialized BF16 kernels. A matched timing comparison with both changes enabled remains open.
 
 ### Single row BF16 projections
 
@@ -412,6 +412,8 @@ All three builds canceled before output and reproduced the fresh 32K continuatio
 
 ### Packaged BF16 decode
 
+**Integration status.** The RTX 5090 campaign ended with the decode changes merged at `d83f64c5`, on top of the pipeline batch at `f25c4765`. The first Windows build rejected qualified type references and placement of a safety comment. Revision `65442b6a` corrected the Rust imports, local bindings and comment placement without changing kernel selection, argument order or native kernel sources. Both batches passed CI. The final merge has the same tree as `65442b6a`. The device measurements below belong to the earlier `58fd52b3` build. Default-model promotion remains separate.
+
 Revision `58fd52b3` combines one-row BF16 projections with optional GDN replay. The public runner used the default graph setting of zero, the full resident bank, FP8 KV and automatic 7,936-row prefill. Every archived output ID and chunk boundary matched. Measured expert traffic was zero, and the four contexts retained at least 5,811 MiB free. Times exclude startup.
 
 | Revision | Input + output | Request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
@@ -420,6 +422,8 @@ Revision `58fd52b3` combines one-row BF16 projections with optional GDN replay. 
 | 58fd52b3 | 32,612 + 128 | 4.761 | 3.608 | 9,038.25 | 110.16 | 107.48 |
 | 58fd52b3 | 63,362 + 128 | 7.723 | 6.655 | 9,521.62 | 118.89 | 113.93 |
 | 58fd52b3 | 128,000 + 64 | 14.121 | 13.583 | 9,423.47 | 117.16 | 117.92 |
+
+The longest benchmark session took 52.472 s including startup and cleanup. At 128K, 13.583 s of the 14.121 s request elapsed before the first token. That leaves 0.538 s (3.81%) for the remaining 63 intervals. On this short continuation, further decode optimization has little room to reduce total latency.
 
 The independent 32K run fell from 114.72 to 110.16 decode tokens/s versus `01ffc174`. The fresh 32K request after cancellation also fell from 115.21 to 106.92 tokens/s, with TTFT nearly unchanged at 3.314 and 3.323 s. The [controlled comparisons](execution.md#single-row-bf16-projections) both favored the specialized kernels.
 
@@ -485,7 +489,7 @@ Both FP8 KV arms retained the full bank, reproduced all 64 IDs and had zero meas
 | Narrow first, first arm | 7,936 | 17 | 17.422 | 97.97 | 18.065 |
 | Narrow first, second arm | 16,384 | 8 | 16.583 | 96.70 | 17.234 |
 
-All four arms reproduced the archived 64 output IDs with full residency and zero measured transfers. The wider plan changed throughput by −7.49% and +4.82% respectively, a geometric mean change of −1.53%. The second arm finished sooner in both processes. The wider workspace still used another 1,799.02 MiB, so retain 7,936 for now. Revisit width after stabilizing n-gram read scheduling.
+All four arms reproduced the archived 64 output IDs with full residency and zero measured transfers. The wider plan changed throughput by −7.49% and +4.82% respectively, a geometric mean change of −1.53%. The second arm finished sooner in both processes. The wider workspace still used another 1,799.02 MiB, so retain 7,936. Require a repeatable request gain with parallel n-gram reads and full residency before increasing that ceiling.
 
 ### Partial bank coverage
 
@@ -501,7 +505,7 @@ Ranking on just 64 steps gave zero fully covered tokens in the remaining 320 at 
 
 ### What changes for MTP
 
-With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. Neither test establishes a win over the new device route. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
+With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
 
 ## What ordinary decode says about verification
 
