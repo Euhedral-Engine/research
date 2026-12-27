@@ -572,7 +572,9 @@ The promoted Flash-Next path starts a fresh sequence for each request and report
 
 These are payload estimates using the promoted planner geometry, with full KV pages and space for both QSA tails. The 32K KV, QSA and GDN terms match the standalone planner receipt. The estimates exclude serialization, alignment beyond KV page rounding, allocator overhead and host metadata. Sharing immutable prefix pages can avoid copying that portion for every branch. Each independent state checkpoint still needs the recurrent and convolution payload. A first branch replay should compare full and restored paths across a QSA block boundary, a KV page boundary and a changed suffix, then measure restore and save costs against skipped prefill time.
 
-A minimal CPU restore model used a 255-token checkpoint with two ordered suffixes, crossing a QSA block at 256 and a KV page at 257. Its exact private-buffer layout needs 67,480,576 padded bytes plus metadata. Four controls exercised extracted sequence-frontier methods with simulated payload, page and marker events. Restore needs an independently checked destination page table and must publish only after copy-marker confirmation. Live A/B/A replay, logits and restore cost remain open.
+A minimal CPU restore model used a 255-token checkpoint with two ordered suffixes, crossing a QSA block at 256 and a KV page at 257. Its exact private-buffer layout needs 67,480,576 padded bytes plus metadata. Four controls exercised extracted sequence-frontier methods with simulated payload, page and marker events. Restore needs an independently checked destination page table and publication after copy-marker confirmation.
+
+The live fixed-owner witness used a 3,839-token prefix, captured in 381 spans totaling 108,768,256 aligned bytes. It replayed forced suffixes A, B and A again against fresh serial A and B on the same owner. All compared BF16 logits and live state matched, including GDN and PLE history, the QSA tail in a different physical slot, completion of QSA block 960, and the first FP8 KV row in page 16. The verifier checked source KV was populated and the destination was cleared before restore. It interrupted a separate restore after 2,293,760 bytes and required refusal of nonfresh continuation before a complete retry. The guarded proof completed in 43.713 s. That time includes startup, repeated prefills and diagnostic state reads. Measure incremental save, restore and end-to-end multi-turn time next.
 
 ### Precomputed GDN inverse norms
 
@@ -673,3 +675,16 @@ The promoted ordinary path uses one-row static expert routing, while the availab
 A CPU merge of local top-512 lists returned the full reference set in ascending block ID order for all 657 selecting rows of the archived layer-3 score fixture, including 16 cutoff ties. It also passed 528 synthetic comparisons through 65,536 visible blocks, including future positions filled with invalid high scores. The ordering used higher score, then lower block ID. The CPU proof clamps scores to match device selection, excludes incomplete and future blocks, and uses recorded scores as input.
 
 For 2,048-block tiles at a 32K boundary, the projected global intermediate is 16 KiB per row as 32-bit scores plus IDs, compared with 32 KiB for the full score row. At 128K the corresponding sizes are 64 and 128 KiB. These bounds exclude tile-local score staging, merge reads and launch cost. A separate read-once selector staged 8,192 score keys in shared memory and kept the existing radix passes and output order. It matched the promoted kernel and independent ranking reference in all 200 device checks. Across one and 128 query rows with tied and signed score distributions, median differences stayed within 0.02 microseconds. The candidate increased shared memory from 1,164 to 33,932 bytes per CTA. Keep the existing selector. The separate tiled score and merge path still needs a device trial.
+
+The two-stage CUDA selector retained the top 512 candidates per 2,048-block tile, then merged them in block ID order. It passed 150 device cases covering ties, nonfinite scores, causal tails, nonzero row offsets and intermediate candidate ordering. Timings compare the full-row selector with both candidate launches on the same precomputed scores.
+
+| Visible blocks | Query rows | Median µs, tied control to tiled | Median µs, signed control to tiled |
+|---:|---:|---:|---:|
+| 8,192 | 1 | 8.244 → 10.233 | 8.180 → 10.225 |
+| 8,192 | 128 | 10.221 → 20.523 | 8.243 → 20.459 |
+| 32,768 | 1 | 18.410 → 12.270 | 24.612 → 12.334 |
+| 32,768 | 128 | 18.476 → 55.296 | 26.604 → 55.296 |
+| 65,536 | 1 | 28.619 → 14.317 | 45.751 → 18.411 |
+| 65,536 | 128 | 29.897 → 102.399 | 49.176 → 100.368 |
+
+The operator supports a long one-row follow-up. The current experiment still materializes the full score matrix and adds tile candidate scratch. It excludes score production, attention and context request time. Use the promoted selector for short and multirow cases. Test the switch near the 128K fixture's approximately 32,000 visible blocks and verify exact model continuations before changing serving.

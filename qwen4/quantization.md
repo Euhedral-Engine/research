@@ -180,6 +180,17 @@ The strides include aligned plane and segment metadata and 4 KiB record padding.
 
 At 4,096 rows with eight routes, materializing both expert-specific FP16 input transforms would require 256 MiB before partial reductions. Measure actual live workspace and include transform, projection, SwiGLU and native down in the operator timing. Recheck activation calibration on the changed SwiGLU output. The available Basalt STQ packs use a separate codec.
 
+Using the measured 4-bit gate/up payload sizes with the same native down gives a padded W64 slot of 1,650,688 bytes, up from 1,519,616 for W56. After the five fixed-weight cuts, the projected 20 GiB plan has 15,906,281,216 bytes for the bank and extra workspace. A uniform W64 bank exceeds that budget by 996,763,904 bytes. A CPU capacity replay checked the alignment and inverse mapping for both whole-layer and two-size-class layouts.
+
+| Extra peak workspace | Maximum W64 layers | Maximum W64 experts with two size classes |
+|---:|---:|---:|
+| 0 MiB | 10 | 2,635 |
+| 64 MiB | 8 | 2,123 |
+| 128 MiB | 6 | 1,611 |
+| 256 MiB | 2 | 587 |
+
+At zero additional workspace, finer allocation admits only 75 more W64 experts than the whole-layer assignment. It also needs width-aware dispatch within a layer. Compare a uniform W56 bank with whole-layer selection at measured peak workspace and matched bytes before adding per-expert size classes. The payload measurements come from two experts and supply no whole-bank quality estimate.
+
 #### EXL3 gate/up on two official BF16 experts
 
 The dense quantizer encoded gate and up independently for layer-zero experts 116 and 93 at 3.5 and 4 bits. It used a shared-input Gram from positions 1–15 and retained the native NVFP4 down projection. Each 3.5-bit half emitted a 458,752-byte trellis and 5,120 bytes of scales before record assembly. At 4 bits each half used 524,288 trellis bytes with the same scale footprint. The standalone decoder reproduced the emitted BF16 weights. All four guarded encoding arms finished in 9.37–11.74 s.
