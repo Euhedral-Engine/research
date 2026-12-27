@@ -580,7 +580,17 @@ These are payload estimates using the promoted planner geometry, with full KV pa
 
 A minimal CPU restore model used a 255-token checkpoint with two ordered suffixes, crossing a QSA block at 256 and a KV page at 257. Its exact private-buffer layout needs 67,480,576 padded bytes plus metadata. Four controls exercised extracted sequence-frontier methods with simulated payload, page and marker events. Restore needs an independently checked destination page table and publication after copy-marker confirmation.
 
-The live fixed-owner witness used a 3,839-token prefix, captured in 381 spans totaling 108,768,256 aligned bytes. It replayed forced suffixes A, B and A again against fresh serial A and B on the same owner. All compared BF16 logits and live state matched, including GDN and PLE history, the QSA tail in a different physical slot, completion of QSA block 960, and the first FP8 KV row in page 16. The verifier checked source KV was populated and the destination was cleared before restore. It interrupted a separate restore after 2,293,760 bytes and required refusal of nonfresh continuation before a complete retry. The guarded proof completed in 43.713 s. That time includes startup, repeated prefills and diagnostic state reads. Measure incremental save, restore and end-to-end multi-turn time next.
+The live fixed-owner witness used a 3,839-token prefix, captured in 381 spans totaling 108,768,256 aligned bytes. It replayed forced suffixes A, B and A again against fresh serial A and B on the same owner. All compared BF16 logits and live state matched, including GDN and PLE history, the QSA tail in a different physical slot, completion of QSA block 960, and the first FP8 KV row in page 16. The verifier checked source KV was populated and the destination was cleared before restore. It interrupted a separate restore after 2,293,760 bytes and required refusal of nonfresh continuation before a complete retry. The guarded proof completed in 43.713 s including startup, repeated prefills and diagnostic state reads.
+
+The timing witness ran eight matched fresh and restored rounds on the same owner with warm pages, alternating family order. Each family includes its first prefix, and the cached times below include the measured one-time checkpoint allocation. The timed restore copies every committed span, waits for its marker and publishes the restored context. Separate checks verified exact logits and state after the timing.
+
+| Branches | Median fresh ms | Median cached ms |
+|---|---:|---:|
+| A | 461.681 | 467.596 |
+| A/B | 927.249 | 486.364 |
+| A/B/A | 1,397.129 | 506.672 |
+
+Median checkpoint allocation, capture and restore took 0.099, 2.249 and 1.532 ms respectively. Every paired two- and three-branch round improved. The proof grant took 61.448 s including startup, warmup and correctness checks. It covers one serialized owner and one reusable prefix. Cache admission, cancellation and concurrent serving need separate checks.
 
 ### Precomputed GDN inverse norms
 
