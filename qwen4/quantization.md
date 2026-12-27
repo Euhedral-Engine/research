@@ -74,6 +74,26 @@ A guarded capture at `6b85a5a4` retained exact BF16 inputs and outputs from both
 
 Each comparison used per-output-row weight scales and the exact projection input. Both up projections used the original post-SiLU activation, so down error could not enter the up comparison. INT8 had lower relative L2 in all eight comparisons. Chained HC behavior, quality beyond this prompt, QSA sensitivity, and native timing remain open.
 
+### Layer-three QSA weight-only screen
+
+A separate FP8-KV capture passed the 33-row prefill and forced-step golden, with all 12 operand fields validated. Using the captured inputs, CPU BF16 reproduced native key, value and output projections bit for bit on the forced row. The largest phase-relative residual was 0.0144%.
+
+| Projection or slice | Prefill E4M3FN | Prefill INT8 | Forced E4M3FN | Forced INT8 |
+|---|---:|---:|---:|---:|
+| Query | 1.585% | 0.953% | 1.646% | 1.014% |
+| Gate | 0.660% | 0.400% | 0.616% | 0.380% |
+| Key | 1.702% | 1.341% | 1.577% | 1.207% |
+| Value | 1.678% | 1.631% | 1.863% | 1.722% |
+| Output | 3.142% | 2.345% | 2.899% | 2.049% |
+
+INT8 had lower aggregate relative L2 for all ten phase and projection comparisons. The largest value-projection prefill row error was 2.072% at INT8 and 1.971% at E4M3FN. O used the original post-gate attention values for every arm. Chaining, retrieval and native performance remain open.
+
+### Output-head admission boundary
+
+The 248,320 × 2,048 output head is 1,017,118,720 bytes in BF16. A planar row-8 representation with a separate FP32 scale for each output row takes 509,552,640 bytes before any new scratch. Both planes are already 256-byte multiples.
+
+At 32K with a fixed 4,096-row prefill workspace, applying this delta to the promoted planner receipt projects that the full expert bank and static route would need at least 24,283.88 MiB. The same projection with the original head needs 24,767.93 MiB. A 24 GiB cap is between those boundaries. At 7,936 rows the projections are 25,101.61 and 25,585.66 MiB respectively. These byte-model thresholds include the existing static-route charge and fixed placement. Actual admission will depend on the new native head and workspace.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
@@ -196,7 +216,7 @@ The promoted lookup was reconstructed for the archived 32,612-token prompt and t
 
 The FP8 control is 128 bytes per record and 19.07 GiB. Group32 reduced distinct 4 KiB pages by 0.84% on this fixture while preserving the request count. A page-aligned layout that prevents straddling reduced the distinct-page count by 2.18%, using 10.90 GiB. Group128 crossed the pinned pool boundary at 7,936 prompt rows, from eight 2 MiB loans to eight 1 MiB loans. Padding records to 16-byte alignment would erase that crossing.
 
-With the current host planner, the table can be pinned once the full expert store fits in host RAM. Group32 lowers the combined resident threshold to about 28.62 GiB before runtime workspace, from 36.96 GiB with FP8. The 12 GiB test therefore keeps the same file-backed placement and device slots. A linear upload model would save about 1.10 ms from the prior 2.517 ms trace, before expansion and record quality are considered. This CPU test measures record distortion and projected bytes, with model quality and serving cost still open.
+The planner models a pinned table only when the full expert store fits in host RAM. Group32 lowers that projected resident threshold to about 28.62 GiB before runtime workspace, from 36.96 GiB with FP8. The promoted Flash-Next loader refuses both fully host-resident experts and the pinned-table plan. At 12 GiB both stores use the artifact, with the same projected device slot count after conversion. A linear upload model would save about 1.10 ms from the prior 2.517 ms trace, before expansion and record quality are considered. This CPU test measures record distortion and projected bytes, with model quality and serving cost still open.
 
 ## Calibration and search order
 
