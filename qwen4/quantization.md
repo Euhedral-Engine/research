@@ -24,6 +24,19 @@ Combine QKV and Z only where the input is shared and branch-specific scales, out
 
 An aggressive follow-up is W4A4 on selected GDN linears. [Minima](https://arxiv.org/abs/2609.04098) gives direct Qwen3.8 evidence. [Joint KV and state quantization](https://arxiv.org/abs/2611.38968) warns that low-bit recurrent **storage** is a different experiment. Test drift at chunk boundaries and by context depth with the recurrent state unchanged.
 
+### Shared-expert weight-only screen
+
+A CPU screen used 34 archived, real layer-zero BF16 MoE inputs from one 33-token unsplit prompt and its forced continuation. The inputs were tapped after hyperconnection mixing, at the shared-expert input. It used the artifact's BF16 gate, up, and down weights as a control. Both candidates used FP32 per-output-row scales, nearest-even quantization, BF16 dequantized weights, and identical CPU projection and BF16 SwiGLU boundaries.
+
+| Relative L2 error against BF16 weights | E4M3FN | Symmetric INT8 |
+|---|---:|---:|
+| Gate | 0.995% | 0.861% |
+| Up | 0.920% | 0.847% |
+| Down with fixed BF16 activation | 1.346% | 0.904% |
+| Combined shared expert | 1.434% | 1.002% |
+
+INT8 had lower error across this request's four comparisons. The screen measures one layer's weight sensitivity. Native activation quantization, packed-weight admission, performance, and held-out quality still need evaluation.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.

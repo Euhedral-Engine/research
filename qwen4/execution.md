@@ -443,7 +443,15 @@ The four packaged receipts use the same prompt and output IDs, the same prefill 
 
 The promoted engine at `6b85a5a4` ran the 32,612-token prompt and 128-token continuation in a fresh process after the standard three-token warmup. The native package, archived IDs, automatic 7,936-row prefill, FP8 KV, eager GDN, and full expert bank were verified. Decode was **118.22 tokens/s**, TTFT was 3.435 s, and the request took 4.509 s. Admission-to-retirement means were 8.436, 8.449, 8.442, and 8.389 ms across the four windows. The corresponding decode rates were 118.13, 117.98, 118.07, and 118.73 tokens/s. Measured expert transfers were zero. The run took 44.656 s including startup and shutdown and retained at least 6,863 MiB free.
 
-The late-window slowdown did not reproduce in this fresh process. Separate runs on the same binary reproduce the original preceding 4K request and first-chunk cancellation. Those histories change which work and state precede the 32K request while the measured tokens and resident placement stay fixed.
+The isolated and preceding-4K arms did not reproduce the late slowdown. The first-chunk cancellation arm reproduced it more strongly on the same binary. Each arm uses a separate guarded grant. The two latter runs reproduced their respective archived histories. All three kept the same measured prompt partitions, output IDs, and zero expert transfers.
+
+| Promoted 32K history | Decode tokens/s | Windows 1–32 / 33–64 / 65–96 / 97–127 in tokens/s | TTFT s | Request s | Guarded s |
+|---|---:|---|---:|---:|---:|
+| Fresh | 118.22 | 118.13 / 117.98 / 118.07 / 118.73 | 3.435 | 4.509 | 44.656 |
+| After a 4K request and runtime restart | 120.83 | 120.17 / 121.92 / 121.43 / 119.79 | 3.350 | 4.401 | 52.505 |
+| After cancellation on the same runtime | 70.78 | 87.08 / 64.28 / 68.93 / 66.69 | 3.297 | 5.091 | 44.082 |
+
+The first 16 post-cancel intervals reached 110.06 tokens/s and the last 16 reached 69.04. Admission-to-retirement means were 11.446, 15.516, 14.431, and 14.945 ms across the four windows. The next comparison separates GPU kernel time, gaps between kernels, and work outside the GPU span in a CUDA trace. These timings establish an association with the tested cancellation history. They leave the mechanism open.
 
 With capture set to 1, a separate 4K profile verified all 128 IDs and joined 3,810 successful driver launches to 152,400 GPU nodes. Each of the 30 GDN layers replayed a stable 40-node sequence for 127 steps. Each sequence included four unsplit, four split-4 and seven split-8 specialized BF16 projections. The profiler combined two log writes, so the original checker missed the ready-time cache snapshot. A second audit verified the combined marker, original manifest, ten final entries and teardown. Use the trace for execution coverage only. It cannot establish a speedup or cache identity at readiness.
 
