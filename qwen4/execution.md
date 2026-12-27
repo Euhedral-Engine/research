@@ -74,7 +74,24 @@ The 99.30 tokens/s result spans only 127 decode intervals. Later segments of the
 
 The longer scratch trials slowed inside the active graph. In the host-first trial the device arm's first and last windows averaged 9.96 and 16.72 ms from admission to retirement. The reverse order showed 9.78 and 13.59 ms. Gaps between quanta stayed below 0.07 ms on average in each window. These timestamps include both GPU work and scheduling. Profile both before choosing another capture boundary.
 
-The first integrated startup test on local build `ba9b71db` published all 10,240 records and reproduced the 512 reference IDs with zero expert traffic during the request. Decode reached 101.85 tokens/s, TTFT was 0.387 s and the request took 5.404 s. Startup took 37.922 s separately, including 27.12 s of module compilation and 3.393 s of bank publication. All leases retired and tracked memory returned to baseline. This single device arm has no matched production control yet. The 32K, 64K and 128K comparisons remain open.
+The first integrated startup test on local build `ba9b71db` published all 10,240 records and reproduced the 512 reference IDs with zero expert traffic during the request. Decode reached 101.85 tokens/s, TTFT was 0.387 s and the request took 5.404 s. Startup took 37.922 s separately, including 27.12 s of module compilation and 3.393 s of bank publication. All leases retired and tracked memory returned to baseline. This 512+512 run was a single device arm. The subsequent comparisons use the combined build below.
+
+### Matched production results
+
+Revision `392752c2` combined static routing with shared prefill packing. Both arms used the same engine and native code, FP8 KV, 4,096-row chunks, mapped n-grams and a 12 GiB host cap. The device cap was 25 GiB for 4K and 32K, then 26 GiB. The host control settled the full expert bank before warmup. The device arm published it during startup. All pairs matched prompt, generated IDs, positions and placement. There were zero measured expert transfers and no retained device allocations at shutdown.
+
+| Prompt + output | Host → device decode tokens/s | Speedup | Host → device TTFT s | Host → device request s | Request time saved |
+|---|---:|---:|---:|---:|---:|
+| 3,964 + 128 | 26.87 → 108.51 | 4.04× | 0.824 → 0.929 | 5.551 → 2.100 | 62.2% |
+| 32,612 + 128 | 26.92 → 72.82 | 2.71× | 6.208 → 6.980 | 10.927 → 8.724 | 20.2% |
+| 63,362 + 128 | 26.32 → 92.66 | 3.52× | 12.918 → 13.175 | 17.744 → 14.545 | 18.0% |
+| 128,000 + 64 | 26.80 → 95.66 | 3.57× | 26.154 → 26.221 | 28.505 → 26.879 | 5.7% |
+
+Each row is one matched pair with startup excluded. The original host harness refused a measurement after only 10,239 of 10,240 transfers had retired. The 32K–128K host trials used a corrected harness that waits for the cache owner to observe completion. Both paths used shared packing, so this comparison cannot attribute any prefill improvement to it. TTFT increased in all four pairs. Repeat the 32K comparison in both orders to investigate the 0.772 s TTFT increase and lower decode rate before selecting a default.
+
+For a short tool response, the relevant quantity is how many decode intervals repay the extra TTFT. Divide the TTFT increase by the difference in reciprocal decode rates. The 32K pair needs roughly 33 intervals after the first token at its measured average rates. Test 16-, 32- and 64-token replies on this prompt in both orders before assuming shorter tool turns benefit.
+
+At 20 GiB the 4K fallback used host routing with 7,704 slots and demand fills. It matched all 128 IDs at 2.424 s TTFT and 23.54 decode tokens/s. Cancellation after 486 expert hits produced zero tokens and a fresh request matched the expected warmup. Keep partial-residency results separate from the fully populated comparisons.
 
 ### What changes for MTP
 

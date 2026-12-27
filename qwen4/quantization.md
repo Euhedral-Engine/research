@@ -28,7 +28,7 @@ An aggressive follow-up is W4A4 on selected GDN linears. [Minima](https://arxiv.
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
 
-Below are **estimated** savings from replacing each listed BF16 matrix with one byte per weight and four bytes of scale per output row. Embedding scales are per vocabulary row. Unlisted parameters stay fixed. All numbers assume the original fixed objects are device resident and the BF16 copies leave.
+The 20 GiB control maps the 970 MiB token embedding to pinned host memory. Its placement records 1,017,118,720 mapped bytes and no staging ring. The earlier estimate counted 484.05 MiB of embedding savings toward device capacity. That saving applies only to host memory here. The corrected **device estimates** retain the existing 1,671,616 bytes of slack and replace each resident BF16 matrix below with one byte per weight plus four bytes per output row.
 
 | Object | Shape or scope | BF16 MiB | Saved MiB |
 |---|---|---:|---:|
@@ -37,16 +37,18 @@ Below are **estimated** savings from replacing each listed BF16 matrix with one 
 | Shared experts | 40 layers, two 2048→512 and one 512→2048 | 240 | 119.53 |
 | HC input mixes | 80 sites, 8192↔256, final mixer excluded | 640 | 317.42 |
 | Output head | 248320 × 2048 | 970 | 484.05 |
-| Token embedding | 248320 × 2048 | 970 | 484.05 |
-| Total |  | 5,260 | 2,622.99 |
+| Token embedding | 248320 × 2048, already host mapped | 970 host | 0 |
+| Total device |  | 4,290 | 2,138.94 |
 
-This leaves 1,666.42 MiB to recover from experts. The resulting **15.287 GiB expert budget is 4.0765 effective bits** before any incremental scratch, draft, alignment changes or safety margin. Basalt's reported 15.15 GiB 4-bit bank would leave only about 140 MiB under these assumptions. Native draft residency requires a fresh budget. Even the optional 31-tensor BF16 inventory is 1,717,249,536 bytes before its workspace. The 32K draft sizing experiment charged 1,994,422,808 device bytes in total for the draft path. With the same 20 GiB cap, admitting it first reduced target slots from 7,704 to 6,580. Retaining 7,704 slots required a 23,467,587,672-byte cap in that plan. This is a sizing result. A live draft must also preserve the placement used to measure the target. A 20 GiB cap is a test condition on a larger card. The 16 GiB case must be planned separately.
+This leaves 2,150.47 MiB to recover from experts. The corrected **14.814 GiB expert budget is 3.9504 effective bits per weight** before incremental scratch, draft or alignment changes. Even raw 4.0-bit records exceed this by 190.47 MiB. Basalt's reported 15.15 GiB bank exceeds it by about 344 MiB. At nominal 3.5-bit gate/up and 4.5-bit down, the expert payload takes 14,720 MiB, leaving about 450 MiB for additional data and overhead. Verify the largest actual record before spending that margin.
 
-An alternative is exact host BF16 embedding gather. One token requires only a 4 KiB embedding, while the whole 970 MiB matrix can leave the device. Compared with 8-bit resident embedding this gains another 485.95 MiB before buffers. Stage the known prompt rows early. Measure one-row host dependence, duplicate tokens and prefix restarts. Leave the output head on device. Treat the mapped FP8 n-gram table independently. [NInfer's PLE-only ablation](https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer) makes NF4 worth trying for host space, with under 0.1% relative PPL movement on its own corpus. It buys no expert slots while the table stays on the host.
+Native draft residency requires a fresh budget. Even the optional 31-tensor BF16 inventory is 1,717,249,536 bytes before its workspace. The 32K draft sizing experiment charged 1,994,422,808 device bytes in total for the draft path. With the same 20 GiB cap, admitting it first reduced target slots from 7,704 to 6,580. Retaining 7,704 slots required a 23,467,587,672-byte cap in that plan. This is a sizing result. A live draft must also preserve the placement used to measure the target. A 20 GiB cap is a test condition on a larger card. The 16 GiB case must be planned separately.
+
+Keep the host BF16 gather as the control. A resident 8-bit embedding would consume another 485.95 MiB before buffers. Treat the mapped FP8 n-gram table independently. [NInfer's PLE-only ablation](https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer) makes NF4 worth trying for host space, with under 0.1% relative PPL movement on its own corpus. It buys no expert slots while the table stays on the host.
 
 ### Lossless scale packing
 
-In a layer-three sample of eight real routed experts, gate/up used 34–44 scale codes per matrix and down used 30–38. None fit a 16-entry exact dictionary without escapes. Byte histograms averaged about 3.85 bits per scale, and independent compression retained roughly 56% of each plane on average. This is one layer and a storage screen. Even halving the full 1,920 MiB of scale bytes would recover only 960 MiB before alignment and metadata. That leaves roughly 706 MiB of the projected gap after the six fixed-weight changes above. Revisit [lossless packing with escapes](https://arxiv.org/abs/2612.19178) only with evidence of a placement benefit.
+In a layer-three sample of eight real routed experts, gate/up used 34–44 scale codes per matrix and down used 30–38. None fit a 16-entry exact dictionary without escapes. Byte histograms averaged about 3.85 bits per scale, and independent compression retained roughly 56% of each plane on average. This is one layer and a storage screen. Even halving the full 1,920 MiB of scale bytes would recover only 960 MiB before alignment and metadata. That leaves roughly 1,190 MiB of the projected gap after the five fixed-weight changes above. Revisit [lossless packing with escapes](https://arxiv.org/abs/2612.19178) only with evidence of a placement benefit.
 
 ### The largest record controls admission
 
@@ -78,9 +80,11 @@ This is a locality diagnostic and an optimistic same-session test. A static chec
 
 ## Split prefill check
 
-The 33-token control and a 17+16 split produced identical hidden outputs across all 40 layers and identical prompt and forced-continuation logits. With the same input, placement and workspace, 16+16+1 changed the greedy prompt choice. The first 32 rows still matched. At the singleton tail, embedding, PLE and first GDN input agreed. The first observed difference was 40 of 2,048 GDN output values at layer zero, followed by 607 of 2,048 MoE input values. This appears before sparse attention.
+The 33-token control and a 17+16 split produced identical hidden outputs across all 40 layers and identical prompt and forced-continuation logits. With the same input, placement and workspace, 16+16+1 changed the greedy prompt choice. The first 32 rows still matched. At the singleton tail the embedding, pre-block stream and first GDN input agreed. The first measured divergence was the layer-zero QKV projection. GDN output differed in 40 of 2,048 values and the following MoE input in 607 of 2,048. The n-gram embedding runs before zero-based layer one. The earlier layer-zero trace label incorrectly suggested PLE had already run.
 
-A first recurrence experiment was refused for missing chunk workspace. The corrected rows-mode experiment restored the greedy choice while leaving 4,747 of 8,192 layer-zero tail values different. The full prompt and continuation logits both failed equality. Compare the GDN substages before attributing this to the recurrence or to weight precision. Keep the split case as a control for all candidate formats.
+A first recurrence experiment was refused for missing chunk workspace. The corrected rows-mode experiment restored the greedy choice while leaving 4,747 of 8,192 layer-zero tail values different. The full prompt and continuation logits both failed equality. Prompt KL against unsplit remained 0.67756. Reject the recurrence-only change.
+
+Using the tensor-core projection path for the singleton's layer-zero QKV, Z and output restored that prompt layer and both convolution frontiers bitwise. The first remaining prompt difference moved to layer one, with 3,322 changed BF16 values. Prompt KL fell from 0.79750 to 0.28794 but greedy selection still differed from unsplit. Check layer-one PLE and projection outputs independently before evaluating new precisions.
 
 The matched FP8-QSA vendor reference and native continuation agreed on the top three after forcing the same token, with vendor-to-native KL 0.000136. The vendor reference recomputed all 34 rows. This comparison leaves incremental parity and live rollback open, even with the separate 256K retrieval success.
 
