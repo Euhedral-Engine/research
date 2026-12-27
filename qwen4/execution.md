@@ -195,7 +195,7 @@ The reviewed follow-up branch at `75da34ca` ran the same README fixtures on the 
 | 64K | 63,362 + 128 | 6.299 | 114.15 | 7.412 | 13.57 |
 | 128K | 128,000 + 64 | 13.264 | 111.75 | 13.828 | 20.03 |
 
-The grants peaked at 55.15 °C and retained at least 5,811 MiB free. Full-load time includes model startup and warmup. The branch entered one CI run after this sweep.
+The grants peaked at 55.15 °C and retained at least 5,811 MiB free. Full-load time includes model startup and warmup. The branch merged into rust/next-21 at `4bb201c2` after Linux Bazel, Windows, and all device groups passed on the test-corrected head. The tested production and native code remained the same.
 
 ### Where 32K decode slows
 
