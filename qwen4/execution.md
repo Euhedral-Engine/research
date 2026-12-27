@@ -408,11 +408,11 @@ These are separate qualification runs. The first build correctly declined applic
 
 On `01ffc174`, the first 16 decode intervals at 128K averaged 92.58 tokens/s. The first two took 21.986 and 14.395 ms. The remaining 47 after that opening window averaged 109.20 tokens/s. The last 16 reached 112.76 tokens/s, close to the 32K and 64K tails. With only 63 intervals, the early slowdown weighs more heavily in the 128K average. All 10,240 experts were resident and no expert transfers occurred. Match generation lengths and compare early and late windows before inferring a sustained context penalty.
 
-All three builds canceled before output and reproduced the fresh 32K continuation. The combined build retired one 7,936-row chunk before cancellation. Its four context runs retained at least 5,803 MiB free. Default deployment remains a separate release step.
+All three builds canceled before output and reproduced the fresh 32K continuation. The combined build retired one 7,936-row chunk before cancellation. Its four context runs retained at least 5,803 MiB free.
 
 ### Packaged BF16 decode
 
-**Integration status.** The RTX 5090 campaign ended with the decode changes merged at `d83f64c5`, on top of the pipeline batch at `f25c4765`. The first Windows build rejected qualified type references and placement of a safety comment. Revision `65442b6a` corrected the Rust imports, local bindings and comment placement without changing kernel selection, argument order or native kernel sources. Both batches passed CI. The final merge has the same tree as `65442b6a`. The device measurements below belong to the earlier `58fd52b3` build. Default-model promotion remains separate.
+**Integration status.** The RTX 5090 campaign ended with the decode changes merged at `d83f64c5`, on top of the pipeline batch at `f25c4765`. The first Windows build rejected qualified type references and placement of a safety comment. Revision `65442b6a` corrected the Rust imports, local bindings and comment placement without changing kernel selection, argument order or native kernel sources. Both batches passed CI. The final merge has the same tree as `65442b6a`. The device measurements below belong to the earlier `58fd52b3` build. Main at `6b85a5a4` subsequently shipped Qwen4-35B-A3B NVFP4 with FP8 KV as the default profile.
 
 Revision `58fd52b3` combines one-row BF16 projections with optional GDN replay. The public runner used the default graph setting of zero, the full resident bank, FP8 KV and automatic 7,936-row prefill. Every archived output ID and chunk boundary matched. Measured expert traffic was zero, and the four contexts retained at least 5,811 MiB free. Times exclude startup.
 
@@ -437,7 +437,13 @@ The two slower runs had different timing patterns. The packaged run lagged throu
 | BF16 package after cancellation | 116.58 | 114.32 | 97.55 | 101.53 |
 | Release selector, one row | 120.91 | 119.67 | 121.38 | 119.56 |
 
-No sampled hardware thermal slowdown flag was active in these runs. Repeat the packaged workload with matched startup and cancellation history before attributing the discrepancy to a specific cause.
+The four packaged receipts use the same prompt and output IDs, the same prefill partitions, and zero measured expert transfers. The admission-to-retirement time rose across all four windows in the uncanceled package. The larger post-cancellation slowdown began in the third window, where mean admission-to-retirement rose to 10.219 ms from 8.570 ms in the earlier package. The gap between quanta stayed in the tens of microseconds. The added time was within individual quanta in both cases. No sampled hardware thermal slowdown flag was active. The two-second GPU samples cannot resolve timing changes inside a decode window.
+
+#### Isolated fresh 32K on main
+
+The promoted engine at `6b85a5a4` ran the 32,612-token prompt and 128-token continuation in a fresh process after the standard three-token warmup. The native package, archived IDs, automatic 7,936-row prefill, FP8 KV, eager GDN, and full expert bank were verified. Decode was **118.22 tokens/s**, TTFT was 3.435 s, and the request took 4.509 s. Admission-to-retirement means were 8.436, 8.449, 8.442, and 8.389 ms across the four windows. The corresponding decode rates were 118.13, 117.98, 118.07, and 118.73 tokens/s. Measured expert transfers were zero. The run took 44.656 s including startup and shutdown and retained at least 6,863 MiB free.
+
+The late-window slowdown did not reproduce in this fresh process. Separate runs on the same binary reproduce the original preceding 4K request and first-chunk cancellation. Those histories change which work and state precede the 32K request while the measured tokens and resident placement stay fixed.
 
 With capture set to 1, a separate 4K profile verified all 128 IDs and joined 3,810 successful driver launches to 152,400 GPU nodes. Each of the 30 GDN layers replayed a stable 40-node sequence for 127 steps. Each sequence included four unsplit, four split-4 and seven split-8 specialized BF16 projections. The profiler combined two log writes, so the original checker missed the ready-time cache snapshot. A second audit verified the combined marker, original manifest, ten final entries and teardown. Use the trace for execution coverage only. It cannot establish a speedup or cache identity at readiness.
 
