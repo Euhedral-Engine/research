@@ -144,6 +144,10 @@ The automatic run saw 30,940 MiB free at entry and 30,424.44 MiB after CUDA setu
 
 The adaptive planner grows by 256 rows only while the full bank, routing metadata and host staging still fit. At a fixed 26 GiB, a 7,936-row workspace would leave only 10,215 expert slots in the planner replay. Preserve full residency first. Record the actual chunk sequence because a numeric setting alone does not establish the executed width.
 
+### Explicit prefill widths
+
+A local planner check on `93414d51` honored both requested widths for 3,964 + 128. At 2,048 rows the two chunks used 2,048 and 1,916 rows. The request recorded 17,731 expert hits, 1.156 s TTFT, 101.96 decode tokens/s and 2.402 s total. At 4,352 rows a single chunk used 3,964 rows, with zero hits, 0.475 s TTFT, 106.58 tokens/s and 1.667 s total. Both kept the full bank resident, transferred zero experts and matched the archived output. A canceled 2,048-row run emitted no tokens and its fresh retry also matched. Use the smaller setting when memory requires it. The split also changes how the engine accesses experts.
+
 ### Adaptive prefill results
 
 On `faea3007`, the 128K repeat compared both widths in one process with the wider arm first and automatic GPU budgeting for both. Each used device routing, 10,240 resident experts, FP8 KV, mapped n-grams and a 12 GiB host budget. All timings below exclude startup. Every arm matched the archived greedy IDs with no prefix reuse or expert transfers during measurement. Tracked device allocations returned to zero. The runtime landed on the integration branch at `11a37798`. The intervening changes added a host workspace test and clarified configuration documentation.
@@ -217,6 +221,48 @@ A separate scratch binary at `f1a637f9` submitted the block, resident expert sta
 
 Neither workload showed a decode gain in both orders. At 32K both whole-layer requests took longer. Keep the expert-only submission.
 
+### Resident GDN graph replay
+
+A scratch comparison on `6cfb298d` replayed the 30 resident GDN layers while leaving the other stages eager. The first 3,964 + 128 pair included capture warmup. Both arms matched the reference IDs and stage coverage with zero expert transfers. The replay counters recorded 30 captures and 3,810 subsequent uses over 127 decode intervals.
+
+| First arm | TTFT s, eager → replay | Decode tokens/s | Request s | Decode gain | Request throughput |
+|---|---:|---:|---:|---:|---:|
+| Eager | 0.437 → 0.445 | 108.38 → 110.36 | 1.609 → 1.595 | +1.83% | +0.83% |
+
+Reverse the order before crediting this small difference. The control predates the signed integer projections, so recheck any repeatable benefit on the combined package.
+
+### Single row BF16 projections
+
+Across 126 ordinary decode intervals on `f5c36b62`, three BF16 kernel families accumulated 487.827 ms of GPU time in a 1,345.639 ms window. The 36.25% share includes work that may overlap. The same launch grid covers multiple input widths, so the trace alone cannot assign the full time to one shape.
+
+The scratch variant specializes the active row count and accumulator storage while preserving FMA order, warp reduction, split boundaries and BF16 rounding. All eight shapes and three edge cases matched output bytes. Hot timings reuse one panel. Buffered timings rotate the indicated number of input and weight panels. The vocabulary head alone exceeds the buffer target.
+
+| Kernel | K × N | Panels | Hot µs, generic → specialized | Buffered µs, generic → specialized |
+|---|---:|---:|---:|---:|
+| Unsplit | 256 × 8,192 | 32 | 4.292 → 2.226 | 4.363 → 3.648 |
+| Unsplit | 2,048 × 8,192 | 4 | 10.474 → 8.194 | 22.016 → 22.069 |
+| Unsplit | 2,048 × 248,320 | 1 | 600.258 → 599.636 | 617.580 → 599.572 |
+| Unsplit | 2,048 × 4,096 | 8 | 8.192 → 6.068 | 12.000 → 11.259 |
+| Split 4 | 4,096 × 2,048 | 8 | 7.938 → 6.056 | 11.776 → 11.515 |
+| Split 4 | 2,048 × 512 | 64 | 4.096 → 3.970 | 2.786 → 2.422 |
+| Split 8 | 8,192 × 256 | 32 | 4.204 → 4.038 | 4.168 → 3.816 |
+| Split 8 | 8,192 × 4 | 128 | 4.012 → 2.210 | 1.968 → 1.248 |
+
+The 256 × 8,192 shape improved in both conditions. At 2,048 × 8,192 the hot gain disappeared when rotating panels. A slow baseline sample affected the vocabulary head estimate. Prioritize the short projections in a model comparison. Preserve the existing prompt, multi-row and split choices and measure decode before crediting any of the operator gains.
+
+### Single row expert projections
+
+For one-row indirect expert projections, signed DP4A computes four integer products at once from the E2M1 codes. This keeps the NVFP4 artifact, per-block FP32 scaling and fused multiply-add, warp reduction order and BF16 output rounding. The archived layer check matched projection bytes, failure status and tail guards. With 48 rotating addresses and balanced graph replay orders, median gate/up fell from 33.771 to 7.906 µs and down from 15.481 to 4.678 µs. Across 40 layers the projected saving is 1.467 ms per token.
+
+A scratch model on `6cfb298d` selected the new implementation only for one-row calls. Each arm used 3,964 + 128, full residency and FP8 KV. All 128 greedy IDs and the per-token projection launch counts matched. No experts moved during measurement.
+
+| First arm | TTFT s, scalar → DP4A | Decode tokens/s | Request s | Decode gain | Request throughput |
+|---|---:|---:|---:|---:|---:|
+| Scalar | 0.452 → 0.444 | 107.72 → 129.60 | 1.631 → 1.424 | +20.31% | +14.49% |
+| DP4A | 0.449 → 0.435 | 107.42 → 127.54 | 1.631 → 1.431 | +18.73% | +13.97% |
+
+The measured savings of about 1.47–1.57 ms per decode interval are close to the layer projection. The [combined package](execution.md#resident-prefill-results) reached 129.54 tokens/s at 4K and 114.72 at 32K. Isolate the longer-context effect with a matched control. Greedy agreement here covers one prompt.
+
 ### Combined prefill results
 
 Runtime `48709311` combined compact weighting, shared BF16 inputs and the [singleton arithmetic fix](quantization.md#split-prefill-check). The two commits through `9c89682c` added tests only. This batch merged into the integration branch at `05582b2f`. All four runs used automatic memory sizing, up to 7,936 rows, 10,240 published experts, FP8 KV, mapped n-grams and a 12 GiB host cap. Greedy IDs and prompt partitions matched the [archived automatic runs](execution.md#adaptive-prefill-results). Measured expert transfers and tracked device bytes at shutdown were zero.
@@ -261,7 +307,15 @@ An SM120 scratch operator reused a single weight fragment across two 16-row tile
 | Down | 1.259 | 1.065 |
 | Gate/up, packing and raw down output | 5.112 | 3.278 |
 
-The combined operator ran 1.56× faster. It ends before route weighting and ordered combine. Test actual model weights and complete requests, including short spans without partners, before assigning a serving gain.
+The combined operator ran 1.56× faster. It ends before route weighting and ordered combine. A separate model screen used one binary based on `34c82ee2` with the same planner and graph, switching the grouped gate/up and down kernels. The controls predate parallel host reads. All arms reproduced the archived greedy IDs, with verified launch geometry, no expert traffic and clean teardown.
+
+| Input + output | First arm | TTFT s, M16 → M32 | Decode tokens/s | Request s | Request throughput |
+|---|---|---:|---:|---:|---:|
+| 32,612 + 128 | M16 | 4.328 → 3.997 | 99.87 → 95.74 | 5.599 → 5.324 | +5.18% |
+| 32,612 + 128 | M32 | 4.623 → 3.931 | 84.07 → 99.50 | 6.133 → 5.208 | +17.77% |
+| 128,000 + 64 | M32 | 16.941 → 17.007 | 94.22 → 97.31 | 17.610 → 17.655 | -0.26% |
+
+At 32K both orders favored paired tiles for TTFT and completion. The slower control decode of 84.07 tokens/s contributed to the larger margin. At 128K the single pair was within 45 ms. Use the paired tiles for the repeated 32K gain and recheck 128K before attributing a long-context gain to them.
 
 ### Grouped prefill results
 
@@ -291,8 +345,32 @@ The scratch comparison moved issuance onto independently scheduled host stages. 
 | Run order | TTFT s, serial → parallel | Decode tokens/s | Request s | Request throughput |
 |---|---:|---:|---:|---:|
 | Serial first | 4.425 → 3.648 | 98.82 → 97.33 | 5.711 → 4.953 | +15.29% |
+| Parallel first | 4.228 → 3.588 | 99.62 → 99.95 | 5.502 → 4.859 | +13.25% |
 
-All five prefill chunks were faster in the first pair. Verify the reverse order and longer contexts before estimating a sustained gain.
+All five prefill chunks were faster in the first pair. The reverse order confirmed the request improvement. A separate trace showed peak concurrency of 6, 3, 5 and 7 groups across the four full chunks.
+
+On `f5c36b62` the same cancellation and fresh-request trace showed 91.098 ms of exposed wait, down from 551.737 ms. Of the remaining wait, 91.027 ms preceded the upload calls. The copies took 2.517 ms total. Eliminating all remaining wait would save about 1.8% of the separately timed 5.076 s request if the trace were representative. Defer further buffering on this workload.
+
+### Resident prefill results
+
+The packaged build at `f5c36b62` includes the startup cache and parallel n-gram reads for fully resident prefill of at least 512 rows. Revision `6cfb298d` adds paired expert tiles and has the same tree as `8bc59777`. The combined package at `01ffc174` adds explicit prefill placement and signed integer decode. All three used automatic sizing with all 10,240 expert slots, FP8 KV and 7,936-row capacity. Each run matched archived greedy IDs with zero expert transfers during the request. Startup is excluded.
+
+| Revision | Input + output | Request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
+|---|---|---:|---:|---:|---:|---:|
+| f5c36b62 | 3,964 + 128 | 1.694 | 0.522 | 7,594.94 | 108.37 | 109.27 |
+| f5c36b62 | 32,612 + 128 | 5.076 | 3.810 | 8,558.68 | 100.38 | 99.74 |
+| f5c36b62 | 63,362 + 128 | 8.378 | 7.082 | 8,946.57 | 98.00 | 99.81 |
+| f5c36b62 | 128,000 + 64 | 15.185 | 14.536 | 8,805.83 | 97.01 | 97.76 |
+| 6cfb298d | 3,964 + 128 | 1.618 | 0.447 | 8,871.20 | 108.45 | 108.67 |
+| 6cfb298d | 32,612 + 128 | 4.620 | 3.317 | 9,832.51 | 97.46 | 100.52 |
+| 6cfb298d | 63,362 + 128 | 7.618 | 6.332 | 10,007.28 | 98.73 | 97.13 |
+| 6cfb298d | 128,000 + 64 | 14.286 | 13.641 | 9,383.81 | 97.61 | 95.25 |
+| 01ffc174 | 3,964 + 128 | 1.433 | 0.453 | 8,750.83 | 129.54 | 130.08 |
+| 01ffc174 | 32,612 + 128 | 4.499 | 3.392 | 9,613.51 | 114.72 | 112.23 |
+
+These are separate qualification runs. The first build correctly declined application caching because the cache root was group-writable (0775). With a private root (0700), the second populated ten entries that remained unchanged through the next start. Use the matched pairs above to isolate each change. On the second build, resident decode varied by only 1.27 tokens/s from 32K through 128K. This series does not locate the point where offloading begins.
+
+The first two builds canceled cleanly before output and matched a fresh 32K continuation. At 20 GiB both used the 7,704-slot fallback, matched the two reference outputs and transferred 10,704 and 4,819 expert records respectively. These checks establish fallback behavior separately from the resident speed measurements.
 
 ### Precomputed GDN inverse norms
 
