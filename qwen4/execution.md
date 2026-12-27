@@ -52,6 +52,18 @@ The timed test used the original gather and the shared indexed variant on a sing
 
 All 16 paired chunks improved. Use the smaller gain for planning because the initial gather arm was slower than its repeat. The measurement includes scheduling and launch changes. Ordinary decode was unchanged by design and varied in both directions. The direct per-pair packing alternative has operator parity only. Qualify the integrated path with prebuilt kernels, cancellation, cold demand loading and matched 20 and 25 GiB placements.
 
+### BF16 row tiles
+
+Keep the 64-row tile. An isolated SM120 operator compared 64 and 128 rows on BF16-rounded synthetic inputs and weights. All 39 output comparisons matched bitwise, including checks for unwritten output and tail overwrites. The comparator detected a flipped bit. An initial launcher selected an interpreter without Torch and stopped before CUDA initialization. The corrected run used four interleaved CUDA event batches per tile, each averaging 12 launches.
+
+| Input × output width at 7,936 rows | Median 64-row ms | Median 128-row ms | Time change |
+|---|---:|---:|---:|
+| 2,048 × 8,192 | 2.4018 | 3.3559 | +39.72% |
+| 2,048 × 4,096 | 1.7390 | 2.1129 | +21.50% |
+| 4,096 × 2,048 | 1.9332 | 2.1524 | +11.34% |
+
+The largest projection slowed at all four tested lengths. At 3,964 rows the smaller two took 4.29% and 5.60% less time. At 4,096 rows the 2,048 × 4,096 projection took 7.07% less. Those isolated wins do not justify a global change. No serving throughput was measured.
+
 ### Keep the resident route on device
 
 Bind a stable table only after every addressed record is published and protected against replacement. Capacity for 10,240 does not prove that every entry is loaded. Use the ordinary miss path before readiness. Compare with a control holding the identical bank and leases. Record D2H count, CPU enqueue gaps, device idle, whole-step GPU time, and cleanup after cancellation. The local layer-three test found that reversing reduction changed 1,228 of 2,048 BF16 results. Keep the original accumulation order.
@@ -110,7 +122,7 @@ The adaptive planner grows by 256 rows only while the full bank, routing metadat
 
 ### Adaptive prefill results
 
-On `faea3007`, the 128K repeat compared both widths in one process with the wider arm first and automatic GPU budgeting for both. Each used device routing, 10,240 resident experts, FP8 KV, mapped n-grams and a 12 GiB host budget. All timings below exclude startup. Every arm matched the archived greedy IDs with no prefix reuse or expert transfers during measurement. Tracked device allocations returned to zero.
+On `faea3007`, the 128K repeat compared both widths in one process with the wider arm first and automatic GPU budgeting for both. Each used device routing, 10,240 resident experts, FP8 KV, mapped n-grams and a 12 GiB host budget. All timings below exclude startup. Every arm matched the archived greedy IDs with no prefix reuse or expert transfers during measurement. Tracked device allocations returned to zero. The runtime landed on the integration branch at `11a37798`. The intervening changes added a host workspace test and clarified configuration documentation.
 
 | Input + output | Comparison | Maximum rows | Chunks | Prefill tokens/s | TTFT s | Decode tokens/s | Request s |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -125,7 +137,26 @@ On `faea3007`, the 128K repeat compared both widths in one process with the wide
 
 The shorter workloads used [archived device controls](execution.md#matched-production-results) from a different build with fixed GPU budgets. At 32K, chunks fell from eight to five and request time from 8.724 to 6.904 s. At 64K, chunks fell from 16 to eight and request time from 14.545 to 11.188 s. The 4K request took 2.100 s on the archived build and 1.885 s here. Both fit one chunk, so chunk count cannot explain the difference.
 
-At 32K, the automatic arm averaged 99.89 tokens/s over the first 63 decode intervals and 67.00 over the remaining 64. Mean time from admission to retirement rose from 9.975 to 14.891 ms while gaps between quanta averaged 0.035 ms in each window. The archived device arm also slowed, from 77.30 to 68.90 tokens/s. Compare active graph time, GPU clocks and token positions in a same-build repeat before assigning a cause.
+### Where 32K decode slows
+
+For the 32,612 + 128 automatic run, compare two equal groups of 63 intervals, leaving the last decode row for validation. The unprofiled rate fell from 99.89 to 66.64 tokens/s. Mean admission-to-retirement time increased from 9.975 to 14.970 ms while gaps between quanta stayed near 0.035 ms. The next question was how much of each admitted interval the GPU spent executing.
+
+A separate Nsight trace on `faea3007` matched all 128 output IDs and 47,593 expert cache hits with zero measured transfers. The single stream used 211,313 ordinary launches and no CUDA graph launches across 127 decode rows. The first analyzer rejected valid interleaving of independent shared and routed work. The corrected check validated both branches before each of 5,080 joins and rejected the archived host route and reordered operations.
+
+| Profiled mean ms per interval | Early | Late |
+|---|---:|---:|
+| Embedding start to next embedding start | 13.407 | 19.128 |
+| GPU active | 8.531 | 8.559 |
+| GPU idle | 4.877 | 10.569 |
+| Of idle, before the next ordinary kernel API entry | 3.088 | 8.475 |
+| Of that delay, block to first expert branch | 0.522 | 2.086 |
+| Waiting to submit the expert join | 0.775 | 2.808 |
+| Expert finish to hyperconnection injection | 0.644 | 1.537 |
+| Injection to grouped RMS normalization | 0.832 | 1.394 |
+
+The last four rows are parts of the pre-entry delay. Most of the extra time appeared before the host entered the launch API. The seven routed expert operations were already tightly submitted when contiguous. Profiling added overhead, and Nsight reported a driver compatibility warning. The trace identifies where to test, without establishing how much time is recoverable.
+
+Submit both expert branches and their join together on the same lane. Preserve completion checks, leases, cancellation and output order. Compare both orders without profiling, including early and late decode windows. At the archived 80.08 tokens/s and 6.904 s request time, 5% higher throughput requires saving 0.595 ms per interval for decode alone or 2.589 ms across each of 127 intervals for the complete request if prefill is unchanged.
 
 ### Larger prefill prototype
 

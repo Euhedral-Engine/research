@@ -86,7 +86,20 @@ The 33-token control and a 17+16 split produced identical hidden outputs across 
 
 A first recurrence experiment was refused for missing chunk workspace. The corrected rows-mode experiment restored the greedy choice while leaving 4,747 of 8,192 layer-zero tail values different. The full prompt and continuation logits both failed equality. Prompt KL against unsplit remained 0.67756. Reject the recurrence-only change.
 
-Using the tensor-core projection path for the singleton's layer-zero QKV, Z and output restored that prompt layer and both convolution frontiers bitwise. The first remaining prompt difference moved to layer one, with 3,322 changed BF16 values. Prompt KL fell from 0.79750 to 0.28794 but greedy selection still differed from unsplit. Check layer-one PLE and projection outputs independently before evaluating new precisions.
+Using the tensor-core projection path for the singleton's layer-zero QKV, Z and output restored that prompt layer and both convolution frontiers bitwise. The first remaining prompt difference moved to layer one, with 3,322 changed BF16 values. Prompt KL fell from 0.79750 to 0.28794 but greedy selection still differed from unsplit.
+
+With layer zero corrected, the layer-one stream immediately after the n-gram embedding matched. The first recorded difference was one BF16 value at the GDN input, followed by 120 changed QKV values and 21 changed Z values. The following scratch controls kept the 33-token input, FP8 KV and 16 + 16 + 1 prompt partition fixed. KL is from the unsplit prompt to the candidate.
+
+| BF16 projection arithmetic matched to contiguous prefill | First differing prompt layer at the tail | Prompt KL | Greedy prompt choice |
+|---|---:|---:|---|
+| Layer zero only | 1 | 0.28794 | Changed |
+| Also layer-one attention hyperconnection mixing | 1 | 0.62774 | Changed |
+| Also layer-one GDN QKV, Z and output | 2 | 1.31443 | Changed |
+| All eligible singleton prompt projections across the model | None | 0 | Matched |
+
+Matching the hyperconnection projections restored the GDN input, leaving 14 changed QKV values and one changed Z value. Correcting those projections and the layer-one output restored every recorded layer-one prompt value but increased prompt KL. Fixing more early layers did not predict end-to-end agreement.
+
+The model-wide diagnostic switched 522 of 642 recorded BF16 projections at the singleton prompt position and none on the forced decode step. All 40 recorded prompt layer outputs and the raw prompt logits matched bitwise. **Continuation parity remains open.** After forcing the same next token, 149 layer-zero values and 245,094 logit entries differed. The top choice matched with KL 0.00015637. Compare retained recurrent state immediately after prefill and trace the next layer-zero update before treating the prompt repair as sufficient. This diagnostic has no measured serving speedup.
 
 The matched FP8-QSA vendor reference and native continuation agreed on the top three after forcing the same token, with vendor-to-native KL 0.000136. The vendor reference recomputed all 34 rows. This comparison leaves incremental parity and live rollback open, even with the separate 256K retrieval success.
 
@@ -96,7 +109,7 @@ The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-
 
 The 16,384-row prototype on `60292d33` preserved the 16,385-token continuation but diverged on generated token seven for 16,401 prompt tokens. The failing split was 16,384 + 17 against a 7,936 + 7,936 + 529 control. Timing stopped at this failure. On `56cc69bd`, borrowing a page changed the split to 16,128 + 273. Both eight-token continuations then matched, including the 16,384 + 1 case.
 
-These checks measured greedy output IDs. They leave full hidden-state and logit agreement open. Keep the 33-token discrepancy in the precision evaluation until those comparisons pass.
+The wider-prompt checks measured greedy output IDs. Verify raw logits, retained state and the next decode step across partitions before using these cases to establish precision equivalence.
 
 ## Calibration and search order
 
