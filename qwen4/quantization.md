@@ -90,6 +90,14 @@ Using the tensor-core projection path for the singleton's layer-zero QKV, Z and 
 
 The matched FP8-QSA vendor reference and native continuation agreed on the top three after forcing the same token, with vendor-to-native KL 0.000136. The vendor reference recomputed all 34 rows. This comparison leaves incremental parity and live rollback open, even with the separate 256K retrieval success.
 
+### Wide prompt boundaries
+
+The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-row page to split 7,937 tokens into 7,680 + 257. It preserved the original singleton for 8,193 tokens as 7,936 + 256 + 1. For each KV format, FP8 and default NVFP4, both eight-token continuations matched the corresponding 4,096-row controls. FP8 used preloaded banks. NVFP4 loaded 9,518 records during the first request and nine during the second at both widths.
+
+The 16,384-row prototype on `60292d33` preserved the 16,385-token continuation but diverged on generated token seven for 16,401 prompt tokens. The failing split was 16,384 + 17 against a 7,936 + 7,936 + 529 control. Timing stopped at this failure. On `56cc69bd`, borrowing a page changed the split to 16,128 + 273. Both eight-token continuations then matched, including the 16,384 + 1 case.
+
+These checks measured greedy output IDs. They leave full hidden-state and logit agreement open. Keep the 33-token discrepancy in the precision evaluation until those comparisons pass.
+
 ## Calibration and search order
 
 1. Pin BF16, NVIDIA, tokenizer, chat template and draft revisions. Keep prompt IDs fixed. Compare BF16 reference, matched FP8-KV reference, current served target, and candidate on identical teacher-forced prefixes. Resolve unexplained reference drift before interpreting small changes.

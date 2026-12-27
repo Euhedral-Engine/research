@@ -106,9 +106,37 @@ A second run on `392752c2` let the planner use available device memory. It repea
 
 The automatic run saw 30,940 MiB free at entry and 30,424.44 MiB after CUDA setup. Its 25,847.93 MiB plan already included the 700 MiB system reserve and 1,024 MiB runtime allowance. That left 4,576.51 MiB uncommitted. Peak reported use was 25,686 MiB, with at least 6,483 MiB free. Cold startup took 42.207 s separately. Tracked device allocations returned to zero. The single automatic run was 0.693 s slower with unchanged placement. Repeat in both orders before attributing that difference to budget selection.
 
-The local adaptive planner grows by 256 rows only while the full bank, routing metadata and host staging still fit. The calibrated launch allows 65,535 token-expert pairs. At top eight, 8,192 rows would require 65,536 pairs, so the largest whole-page candidate is 7,936 rows. That would cut 128K to 17 chunks. At a fixed 26 GiB the planner replay left only 10,215 expert slots at that width. Keep the bank full and use the automatic control for the comparison.
+The adaptive planner grows by 256 rows only while the full bank, routing metadata and host staging still fit. At a fixed 26 GiB, a 7,936-row workspace would leave only 10,215 expert slots in the planner replay. Preserve full residency first. Record the actual chunk sequence because a numeric setting alone does not establish the executed width.
 
-Check 7,937 prompt tokens as 7,680 + 257 to avoid a new singleton. Check 8,193 as 7,936 + 256 + 1 to preserve the original singleton. Host partition tests passed. Verify greedy continuation on device before timing, given the [split-prefill drift](quantization.md#split-prefill-check). Record the actual chunk sequence because a numeric setting alone does not establish the executed width.
+### Adaptive prefill results
+
+On `faea3007`, the 128K repeat compared both widths in one process with the wider arm first and automatic GPU budgeting for both. Each used device routing, 10,240 resident experts, FP8 KV, mapped n-grams and a 12 GiB host budget. All timings below exclude startup. Every arm matched the archived greedy IDs with no prefix reuse or expert transfers during measurement. Tracked device allocations returned to zero.
+
+| Input + output | Comparison | Maximum rows | Chunks | Prefill tokens/s | TTFT s | Decode tokens/s | Request s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 128,000 + 64 | First wide run | 7,936 | 17 | 6,114.39 | 20.934 | 68.31 | 21.856 |
+| 128,000 + 64 | Paired repeat, first | 7,936 | 17 | 5,864.79 | 21.825 | 92.53 | 22.506 |
+| 128,000 + 64 | Paired repeat, second | 4,096 | 32 | 5,090.91 | 25.143 | 96.92 | 25.793 |
+| 3,964 + 128 | Automatic | 7,936 | 1 | 5,610.31 | 0.707 | 107.79 | 1.885 |
+| 32,612 + 128 | Automatic | 7,936 | 5 | 6,131.70 | 5.319 | 80.08 | 6.904 |
+| 63,362 + 128 | Automatic | 7,936 | 8 | 6,386.17 | 9.922 | 100.33 | 11.188 |
+
+**Keep the 7,936-row ceiling.** In the paired repeat, request time fell 12.74% and request throughput rose 14.60%. Expert cache claims fell from 298,455 to 163,231. The wider plan used 817.73 MiB more, leaving 3,758.71 MiB uncommitted after reserves. The first wide run's 68.31 decode tokens/s did not repeat. The last 16 intervals in the paired run reached 97.38 tokens/s wide and 97.63 fixed. Both widths ended prefill with the same 1,024 rows.
+
+The shorter workloads used [archived device controls](execution.md#matched-production-results) from a different build with fixed GPU budgets. At 32K, chunks fell from eight to five and request time from 8.724 to 6.904 s. At 64K, chunks fell from 16 to eight and request time from 14.545 to 11.188 s. The 4K request took 2.100 s on the archived build and 1.885 s here. Both fit one chunk, so chunk count cannot explain the difference.
+
+At 32K, the automatic arm averaged 99.89 tokens/s over the first 63 decode intervals and 67.00 over the remaining 64. Mean time from admission to retirement rose from 9.975 to 14.891 ms while gaps between quanta averaged 0.035 ms in each window. The archived device arm also slowed, from 77.30 to 68.90 tokens/s. Compare active graph time, GPU clocks and token positions in a same-build repeat before assigning a cause.
+
+### Larger prefill prototype
+
+The product planner applies the 65,535-pair bound to aggregate scratch. Eight experts per token put 8,192 rows one pair over this limit, leaving 7,936 as the largest whole-page choice. A separate prototype checked aggregate bytes independently and retained the 65,535 limit for each expert launch. It reached 16,384 rows after [repairing a boundary mismatch](quantization.md#wide-prompt-boundaries).
+
+| 128,000 + 64 on `56cc69bd` | Maximum rows | Chunks | Prefill tokens/s | TTFT s | Decode tokens/s | Request s |
+|---|---:|---:|---:|---:|---:|---:|
+| Automatic | 16,384 | 8 | 6,300.42 | 20.316 | 91.44 | 21.005 |
+| Capped | 7,936 | 17 | 6,139.89 | 20.847 | 97.05 | 21.496 |
+
+Both FP8 KV arms retained the full bank, reproduced all 64 IDs and had zero measured expert transfers. Cache claims fell from 163,231 to 79,758, but the extra 1,799.02 MiB of planned device memory bought only 2.34% higher request throughput. Decode slowed and the pair fell short of the 5% target. Stop this prototype here. The larger width has no corresponding default-KV timing.
 
 ### Partial bank coverage
 
