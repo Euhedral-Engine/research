@@ -156,7 +156,35 @@ A separate Nsight trace on `faea3007` matched all 128 output IDs and 47,593 expe
 
 The last four rows are parts of the pre-entry delay. Most of the extra time appeared before the host entered the launch API. The seven routed expert operations were already tightly submitted when contiguous. Profiling added overhead, and Nsight reported a driver compatibility warning. The trace identifies where to test, without establishing how much time is recoverable.
 
-Submit both expert branches and their join together on the same lane. Preserve completion checks, leases, cancellation and output order. Compare both orders without profiling, including early and late decode windows. At the archived 80.08 tokens/s and 6.904 s request time, 5% higher throughput requires saving 0.595 ms per interval for decode alone or 2.589 ms across each of 127 intervals for the complete request if prefill is unchanged.
+At the archived 80.08 tokens/s and 6.904 s request time, 5% higher throughput requires saving 0.595 ms per interval for decode alone or 2.589 ms across each of 127 intervals for the complete request if prefill is unchanged.
+
+### Paired runtime screens
+
+Each scratch comparison used a single binary based on `11a37798` and separate fresh starts for the control and candidate. All used FP8 KV, a 12 GiB host cap, a full 10,240-expert bank, device routing and 7,936-row maximum chunks. Each matched the archived greedy IDs, prefill positions and hit counts with zero measured transfers and no tracked device allocations after shutdown. The arrows always run from control to candidate. Request throughput excludes startup.
+
+| Change and run order | TTFT s | Decode tokens/s | Request s | Request throughput |
+|---|---:|---:|---:|---:|
+| 32K expert branches and join, control first | 6.144 → 5.608 | 99.96 → 100.82 | 7.415 → 6.868 | +7.96% |
+| 32K compact weighting, control first | 6.214 → 5.616 | 98.21 → 98.85 | 7.508 → 6.900 | +8.80% |
+| 32K compact weighting, candidate first | 5.606 → 5.447 | 99.08 → 95.04 | 6.888 → 6.783 | +1.54% |
+| 32K shared BF16 inputs, control first | 5.642 → 5.171 | 99.91 → 100.31 | 6.913 → 6.437 | +7.39% |
+| 128K shared BF16 inputs, control first | 23.346 → 20.904 | 96.88 → 80.62 | 23.996 → 21.686 | +10.66% |
+
+**Joint submission.** Submitting the routed branch, shared branch and join together changed only decode. Of the 0.547 s request difference, 0.536 s had already accrued at the first token. The matched late windows reached 99.91 and 101.87 tokens/s. Neither reproduced the profiled slowdown. The 0.86% decode increase needs another pair before adoption.
+
+**Compact weighting.** In the 32K profile, 47,593 per-expert weight launches consumed 153.354 ms. Across 19,190 transitions to indexed gate/up kernels, 944.845 ms of idle time preceded the next launch API call. A separate 376.386 ms gap before the first block appeared in only one of five chunks. These gaps include other work and do not predict savings. The candidate weights the entire compact pair array once at layer finish, preserving the existing BF16 multiply and ordered combine. Both orders improved full request time. Keep it for the next comparison and allow for the smaller reverse-order gain.
+
+**Shared BF16 inputs.** A 64-row, 64-column tile stages each activation once per thread block. Across all test sizes the four-variant operator screen passed 156 bitwise comparisons. At 7,936 rows the selected variant reduced time by 35.8%, 56.7% and 60.7% on the three [BF16 shapes](execution.md#bf16-row-tiles) in table order. A separate 27-point timing sweep from 1,024 to 7,936 rows also favored this variant throughout. A library comparison with reduced-precision accumulation disabled showed 2.20–3.33× headroom on the three large shapes, but changed 0.018–0.026% of BF16 words. The split-K 8,192 × 256 case changed 0.425%. A stale 39-case check rejected the first 12-case library run. The corrected check passed a fresh run. The library remains a numerical comparison only.
+
+The full-model candidate changed only the three eligible shapes in complete 7,936-row chunks. The paired harness independently counted 444 targeted launches at 32K and 1,776 at 128K. The first harness wrote TTFT in the first-token count field. The corrected comparison used fresh controls. Prefill rose from 5,780.72 to 6,307.15 tokens/s at 32K and from 5,482.73 to 6,123.19 at 128K. At 128K the last 31 decode intervals fell from 97.33 to 72.39 tokens/s despite unchanged decode dispatch. Repeat in reverse order before projecting longer responses. Compare both prefill changes together against each one alone.
+
+Local integration build `48709311` combines compact weighting and shared BF16 inputs with the [singleton arithmetic fix](quantization.md#split-prefill-check). The separate timings above establish no combined speedup.
+
+### Grouped expert operators
+
+A scratch CUDA graph replay used recorded span sizes from a 7,936-row layer with synthetic packed inputs, weights and routing pairs. The 63,488 pairs touched 233 experts. Grouping the indexed gate/up tensor-core work for 207 experts cut its median time from 3.834 to 3.086 ms. The broader operator included scalar tails, activation packing, down projection and compact weighting. It took 7.467 → 4.932 ms with 932 → 6 launches. Packed scratch and weighted outputs matched bitwise on both the wide and 138-pair cases. Router work, shared experts, ordered combine and serving overhead were outside the measurement. The first gate/up harness stopped on a missing manifest before measurement.
+
+The six-launch arm already includes compact weighting. Compare against three launches per expert plus one weight launch, or 700 launches for this shape. Include descriptor construction, real weights, cancellation and placement in the next serving test. The operator result cannot be added to the measured compact-weight gain.
 
 ### Larger prefill prototype
 
@@ -167,7 +195,7 @@ The product planner applies the 65,535-pair bound to aggregate scratch. Eight ex
 | Automatic | 16,384 | 8 | 6,300.42 | 20.316 | 91.44 | 21.005 |
 | Capped | 7,936 | 17 | 6,139.89 | 20.847 | 97.05 | 21.496 |
 
-Both FP8 KV arms retained the full bank, reproduced all 64 IDs and had zero measured expert transfers. Cache claims fell from 163,231 to 79,758, but the extra 1,799.02 MiB of planned device memory bought only 2.34% higher request throughput. Decode slowed and the pair fell short of the 5% target. Stop this prototype here. The larger width has no corresponding default-KV timing.
+Both FP8 KV arms retained the full bank, reproduced all 64 IDs and had zero measured expert transfers. Cache claims fell from 163,231 to 79,758, and the extra 1,799.02 MiB of planned device memory yielded 2.34% higher request throughput. Retain the prototype for a repeat where that memory is available. The product ceiling stays at 7,936 given slower decode, the single pair and missing default-KV timing.
 
 ### Partial bank coverage
 
