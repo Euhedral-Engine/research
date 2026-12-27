@@ -351,6 +351,21 @@ The combined operator ran 1.56× faster. It ends before route weighting and orde
 
 At 32K both orders favored paired tiles for TTFT and completion. The slower control decode of 84.07 tokens/s contributed to the larger margin. At 128K the single pair was within 45 ms. Use the paired tiles for the repeated 32K gain and recheck 128K before attributing a long-context gain to them.
 
+### Pack and scalar cutoff operator controls
+
+Two CUDA event screens used the layer-26 distribution from a 7,936-row trace, with 63,488 pairs across 233 expert spans and synthetic records. The gather-pack screen used synthetic token assignments with eight distinct experts per token and held the per-span down work, compact weighting and ordered combine fixed. Separate gather and pack took 9.224 ms, direct fused gather-pack took 7.766 ms, and a shared pack with indexed gate/up took 7.270 ms. All three matched on both fixtures. Fusion reduced time by 15.81% against separate gather and pack. Shared packing saved a further 6.38% in this operator comparison.
+
+The grouped bank screen held the paired MMA kernels, shared inputs, down pack and compact weighting fixed. It checked each cutoff against the corresponding per-span path. Short and wide outputs were exact across all four cutoffs.
+
+| Minimum rows for MMA | MMA tiles | Scalar spans | Median ms |
+|---:|---:|---:|---:|
+| 4 | 4,074 | 15 | 3.317 |
+| 8 | 4,063 | 26 | 3.617 |
+| 12 | 4,049 | 40 | 4.160 |
+| 16 | 4,044 | 45 | 4.479 |
+
+Cutoff 4 reduced the layer operator time by 8.30%. The production descriptor writer and native validator both enforce cutoff 8. The scratch screen supplied host-validated descriptors. Replay with the corresponding runtime validation and real prompt inputs before changing the serving cutoff.
+
 ### Grouped prefill results
 
 The production path at `14501be1` used the full 10,240-expert bank, automatic device sizing, 7,936-row prefill and FP8 KV. The subsequent `c509476b` batch also submits both resident decode branches and their join together and rejects invalid router rows. Both router device tests passed. The batch merged into the integration branch at `34c82ee2`. The timings below exclude startup. Every listed arm matched archived greedy IDs with zero measured expert cache claims, transfers or tracked bytes at shutdown.
@@ -482,6 +497,27 @@ The follow-up at `58fd52b3` also matched both archived outputs and the same tran
 
 The initial fallback verifier required a shutdown message emitted only by the fully resident path. A supplemental check validated the original host-route log, closed memory account, zero retained device bytes, exact outputs and transfer accounting. It rejected four altered logs. No rerun was needed.
 
+At 20 GiB, both 32K scratch arms used FP8 KV, a 4,096-row workspace, 7,704 slots, per-span expert delivery and compact weighting. The first request in each process started with an empty expert cache. Each process then repeated the prompt without prefix reuse. Both arms matched the 128 archived IDs for each request and passed the shutdown checks.
+
+| Pack path | Cold prefill s | Cold request s | Repeat prefill s | Repeat request s | Prefill transfers cold / repeat |
+|---|---:|---:|---:|---:|---:|
+| Per-span gather and pack | 15.183 | 19.563 | 13.100 | 17.492 | 44,039 / 35,100 |
+| Shared pack and indexed gate/up | 15.273 | 20.170 | 12.979 | 17.830 | 44,107 / 35,218 |
+
+The pair did not pass the equal-traffic gate. Decode transfers also differed by three cold and one on repeat. The descriptive prefill difference was under 1% in each phase. This comparison leaves the isolated constrained-cache gain unresolved. The device transfer counters measure expert-cache fills.
+
+### Flash-Next prefix checkpoint sizing
+
+The promoted Flash-Next path starts a fresh sequence for each request and reports zero cached prompt tokens. The generic host prefix cache is opened by a different generation path. A Flash-Next checkpoint must restore the GDN recurrence and convolution for all 30 GDN layers, PLE convolution and n-gram history, the QSA compressed keys and partial block tails, and the ten FP8 KV frontiers together.
+
+| Checkpoint position | FP8 KV MiB | QSA index MiB | GDN and PLE device state MiB | Standalone payload MiB |
+|---:|---:|---:|---:|---:|
+| 2,048 | 21.25 | 1.26 | 61.55 | 84.06 |
+| 7,936 | 82.34 | 4.86 | 61.55 | 148.75 |
+| 32,768 | 340.00 | 20.01 | 61.55 | 421.56 |
+
+These are payload estimates using the promoted planner geometry, with full KV pages and space for both QSA tails. The 32K KV, QSA and GDN terms match the standalone planner receipt. The estimates exclude serialization, alignment beyond KV page rounding, allocator overhead and host metadata. Sharing immutable prefix pages can avoid copying that portion for every branch. Each independent state checkpoint still needs the recurrent and convolution payload. A first branch replay should compare full and restored paths across a QSA block boundary, a KV page boundary and a changed suffix, then measure restore and save costs against skipped prefill time.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.
@@ -559,3 +595,10 @@ The saved run used Euhedral grouped decode at `b5ff035a`, FP8 KV, file-backed ex
 For each ordinary decode step, collect the eight expert IDs before grouping at each layer. Check 320 unique (layer, expert) keys, exactly one demand per routing slot and contiguous step numbers. For window width w, union those sets over steps i through i+w−1. Slide one step and average the cardinality over all 385 − w windows. Divide by 320w to get the fraction of logically distinct records. Use one minus that fraction for the repeated share. The independent uniform reference is 40 × 256 × (1 − (1 − 8/256)ʷ). For the chronological split in the [allocation analysis](quantization.md), use the same validated keys.
 
 A duplicate-key check matters because the same numeric expert ID at different layers addresses different weights. Actual measured device traffic may differ because of cache hits, repeat loads across tiles and different arithmetic paths. The private trace and prompts are excluded from the public results.
+
+
+### Recorded one-proposal verifier schedule
+
+The archived 512-output fixture has 511 causally aligned recorded proposals. Replaying acceptance on CPU gives 214 accepts, 82 rejects and one terminal step. A minimal four-output script rejects at position 512 and then accepts at 513, followed by an ordinary forced step to expose state drift. An intentionally shifted proposal sequence failed the alignment check. The offline schedule has no device timing.
+
+The promoted ordinary path uses one-row static expert routing, while the available verifier graph uses host routing. A resident scratch verifier needs row-local route status checked for both rows before commit, ordered outputs, and rejection repair through the same sequence owner. The 296 attempts must average less than `510 / (296 × ordinary tokens/s)` seconds including proposal and repair when terminal step time is equal. That is 12.92 ms at an illustrative 133.40 ordinary tokens/s. Count unique expert records for actual proposals, including rejected work. The ordinary 519-key average does not describe counterfactual second rows. Comparing two actual drafts requires three verified rows and a corresponding prefix repair path.

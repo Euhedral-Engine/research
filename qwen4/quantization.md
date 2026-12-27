@@ -49,6 +49,19 @@ The layer-zero screen used a verified native capture of an unsplit 33-token prom
 
 INT8 had lower QKV and Z error on this request. E4M3FN had the lower output error, by 0.027 percentage points. The independent projection screen holds GDN state and output activation fixed. Testing the changed projections through the recurrence requires a separate comparison.
 
+### Layer-zero HC weight-only screen
+
+A guarded capture at `6b85a5a4` retained exact BF16 inputs and outputs from both layer-zero HC mixers for a 33-token prefill and one forced step with FP8 KV. The output IDs remained `[16, 22]`. The validator checked all 16 phase, site and operand fields and clean retirement. CPU BF16 replay matched three of four forced projection outputs bit for bit. Its largest relative L2 residual across phases was 0.0236%.
+
+| Projection | Prefill E4M3FN | Prefill INT8 | Forced E4M3FN | Forced INT8 |
+|---|---:|---:|---:|---:|
+| Attention down | 0.634% | 0.495% | 0.557% | 0.392% |
+| Attention up | 1.790% | 0.799% | 2.472% | 0.881% |
+| MoE down | 1.047% | 0.929% | 0.939% | 0.807% |
+| MoE up | 1.813% | 0.826% | 1.717% | 0.746% |
+
+Each comparison used per-output-row weight scales and the exact projection input. Both up projections used the original post-SiLU activation, so down error could not enter the up comparison. INT8 had lower relative L2 in all eight comparisons. Chained HC behavior, quality beyond this prompt, QSA sensitivity, and native timing remain open.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
@@ -160,4 +173,16 @@ The wider-prompt checks measured greedy output IDs. Verify raw logits, retained 
 
 The official BF16 release at [Qwen revision `c93e56b8`](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8) supplied 12 MiB of expert weights for layer-zero experts 93 and 116 through validated byte ranges. A 16 KiB unquantized normalization tensor matched the NVIDIA source byte for byte. The anchor supports shared lineage. The exact Qwen revision used to produce NVIDIA's quantized export is unspecified here.
 
-A one-thread CPU screen held NVIDIA's signed FP4 codes and FP32 globals fixed. It minimized squared weight error over each 16-value block and selected the closest legal nonnegative E4M3 scale. The candidate changed **zero of 393,216 scales**. Outputs used FP32 matmul with BF16 projection and SwiGLU boundaries, with activation quantization disabled. Across the 33 real archived input rows, combined expert relative L2 against the official BF16 weights was 9.22% for expert 116 and 12.27% for expert 93. On the respective vendor-selected rows it was 8.79% across 22 and 9.38% for the single position. Both scale assignments produced the same results. This single-prompt screen rejects the fixed-code weight-only scale refit for the two sampled experts. Refit of FP4 codes, activation-aware fitting, error feedback, and held-out rare-route evaluation remain open.
+A one-thread CPU screen held NVIDIA's signed FP4 codes and FP32 globals fixed. It minimized squared weight error over each 16-value block and selected the closest legal nonnegative E4M3 scale. The candidate changed **zero of 393,216 scales**. Outputs used FP32 matmul with BF16 projection and SwiGLU boundaries, with activation quantization disabled. Across the 33 real archived input rows, combined expert relative L2 against the official BF16 weights was 9.22% for expert 116 and 12.27% for expert 93. On the respective vendor-selected rows it was 8.79% across 22 and 9.38% for the single position. Both scale assignments produced the same results. This single-prompt screen rejects the fixed-code weight-only scale refit for the two sampled experts. Code refitting, activation-aware fitting, error feedback, and held-out rare-route evaluation were the next controls.
+
+
+#### Fixed-scale code refit
+
+On the same two triplets, nearest legal E2M1 rounded to different nibbles for 265,945 of 6,291,456 weights and reproduced every decoded value. The weighted control held the block scales and global multipliers fixed. It fit positions 1–15 of the archived prompt with one coordinate sweep over 16-value blocks, using the activation Gram matrix and a ridge of 10% of its mean diagonal. Both experts improved on all 15 fit rows. The combined output error increased on the vendor-selected positions outside the fit.
+
+| Expert | Vendor-selected evaluation | Original combined relative L2 | Weighted fit |
+|---|---|---:|---:|
+| 116 | 13 positions from 16–32 | 9.28% | 11.18% |
+| 93 | Position 0 only | 9.38% | 9.77% |
+
+For expert 116, fixed-input down error rose from 7.30% to 9.54%, while gate and up errors fell. These samples share one conversation. Later rows include the fit prefix, and the rare position 0 precedes the fit rows. This rejects the tested full-triplet fit on this split. Error feedback, fitting down separately, and independent prompts for rare routes remain open.
