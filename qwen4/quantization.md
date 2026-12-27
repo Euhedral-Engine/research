@@ -94,6 +94,8 @@ The 248,320 × 2,048 output head is 1,017,118,720 bytes in BF16. A planar row-8 
 
 At 32K with a fixed 4,096-row prefill workspace, applying this delta to the promoted planner receipt projects that the full expert bank and static route would need at least 24,283.88 MiB. The same projection with the original head needs 24,767.93 MiB. A 24 GiB cap is between those boundaries. At 7,936 rows the projections are 25,101.61 and 25,585.66 MiB respectively. These byte-model thresholds include the existing static-route charge and fixed placement. Actual admission will depend on the new native head and workspace.
 
+A guarded 4K capture retained eight exact head inputs and native logits. The streamed CPU BF16 replay preserved each row's top-1, top-5 and top-32 membership with at most 0.0026% relative logit error. Both row-scaled formats preserved all eight top-1 outputs and every top-5 member. E4M3FN retained 253 of 256 top-32 members and INT8 retained 254. Centered relative logit L2 ranged from 2.61–3.32% for E4M3FN and 0.95–1.06% for INT8. The largest greedy margin change was 0.125 for both. At the smallest native margin, softmax KL was 0.000460 for E4M3FN and 0.001059 for INT8. This fixed-operand test covers one prompt and seven forced continuation positions. Native kernel cost, actual admission and quality across prompts remain open.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
@@ -150,6 +152,17 @@ The repository has a dense EXL3 implementation and a Qwen3.8 writer. The tested 
 | Native gate/up, EXL3 3.0 down | 1,581,056 | 15,440 | 4.0208 | 270.59 MiB over |
 
 The projected strides include aligned plane and segment metadata and 4 KiB record padding. They exclude additional runtime scratch. The first layout has room under the projected 4,096-row plan, pending a real encoder, mixed dispatch and planner admission. The available Basalt STQ packs use a separate codec. Start with one layer and compare against the existing native bank on held-out inputs.
+
+#### EXL3 gate/up on two official BF16 experts
+
+The dense quantizer encoded gate and up independently for layer-zero experts 116 and 93 at 3.5 and 4 bits. It used a shared-input Gram from positions 1–15 and retained the native NVFP4 down projection. Each 3.5-bit half emitted a 458,752-byte trellis and 5,120 bytes of scales before record assembly. At 4 bits each half used 524,288 trellis bytes with the same scale footprint. The standalone decoder reproduced the emitted BF16 weights. All four guarded encoding arms finished in 9.37–11.74 s.
+
+| Expert and evaluation slice | Native combined relative L2 | EXL3 3.5 gate/up | EXL3 4.0 gate/up |
+|---|---:|---:|---:|
+| 116, 13 vendor-selected later positions | 9.28% | 9.05% | 8.13% |
+| 93, sole vendor-selected position 0 | 9.38% | 8.67% | 8.31% |
+
+All rows come from one conversation. Expert 93's evaluation position precedes calibration, which uses the same prefix. These are weight-only projections with fixed captured inputs and a native down control. The encoder time measures offline conversion. Routed native execution, record assembly, device admission and independent quality remain open.
 
 ### What the trace says about mixed dispatch
 
