@@ -53,6 +53,19 @@ This traced comparison saved 62.223 s to runtime readiness with driver caching d
 
 The catalog loaded 300 and 480 ms faster with application caching. Runtime readiness improved by 1.515 s in the first pair and took 65 ms longer in reverse. A separate traced warm start opened all ten entries read-only with identical file hashes. Keep the measured catalog improvement separate from whole-startup claims. Repeat with cold and primed driver caches, isolating initialization outside catalog loading. The application cache merged with the resident decode changes. The source tree at `1a942ab2` matches the measured revision.
 
+### Expert bank startup reads
+
+A scratch driver on `01ffc174` varied the number of concurrent file reads while populating all 10,240 experts (18.16 GB). Each run started with warm application and driver caches, retained all ten application cache entries and matched the 3,964 + 128 continuation with no measured expert transfers. Publication ends when the bank is available. Startup also includes the rest of model initialization. Savings use unrounded times.
+
+| Concurrent reads | First arm | Publication s | Saved s | Startup s |
+|---|---:|---:|---:|---:|
+| 8 → 16 | 8 | 3.363 → 3.015 | 0.347 | 9.404 → 8.083 |
+| 8 → 16 | 16 | 3.317 → 2.996 | 0.321 | 8.475 → 8.258 |
+| 16 → 32 | 16 | 3.004 → 2.852 | 0.152 | 10.513 → 7.958 |
+| 16 → 32 | 32 | 3.003 → 2.858 | 0.145 | 7.797 → 8.351 |
+
+Use 16 reads for this warm configuration. Both orders saved over 0.32 s during publication with the existing 28,377,088 pinned staging bytes and 1,792 extra bookkeeping bytes. Moving to 32 saved another 0.145–0.152 s in that stage, doubled pinned staging and slowed startup in reverse order. Leave the engine default unchanged and check cold storage separately.
+
 ### Pack once before top-k consumers
 
 The converter checks gate/up bit equality and per-layer input scale identity across all experts. The current layer gathers the mixed BF16 row by token, packs it, projects gate/up with SwiGLU, packs down, projects down and applies the route weight. A repeated token's first pack is a function only of its mixed row and this layer's gate/up input scale. Down inputs depend on the expert.
@@ -230,7 +243,16 @@ A scratch comparison on `6cfb298d` replayed the 30 resident GDN layers while lea
 | Eager | 0.437 → 0.445 | 108.38 → 110.36 | 1.609 → 1.595 | +1.83% | +0.83% | +0.71% |
 | Replay | 0.463 → 0.463 | 108.07 → 110.26 | 1.638 → 1.615 | +2.02% | +1.48% | +1.24% |
 
-Warmup plus request time fell from 1.690 to 1.678 s and from 1.720 to 1.699 s. All 30 entries fit without eviction. Retest opt-in replay against eager submission on the signed integer build. Keep capture disabled as the control and verify cancellation and graph retirement before enabling it more broadly.
+Warmup plus request time fell from 1.690 to 1.678 s and from 1.720 to 1.699 s. All 30 entries fit without eviction.
+
+On the packed DP4A build `90d18344`, both controls set `kernels.graphs.captures-per-view` to 1 and admitted the same extra 1,317,120 host bytes. The eager control restored the three-stage schedule after admission. The replay arm used the normal graph path. This holds the memory plan constant. Both orders matched all 128 output IDs with no expert transfers. Each replay run used the same 30 recorded layers for 3,810 replays.
+
+| First arm | TTFT s, eager → replay | Decode tokens/s | Request s | Decode gain | Request throughput | Throughput including warmup |
+|---|---:|---:|---:|---:|---:|---:|
+| Eager | 0.481 → 0.457 | 130.18 → 133.02 | 1.457 → 1.411 | +2.19% | +3.22% | +2.81% |
+| Replay | 0.434 → 0.433 | 129.51 → 132.46 | 1.415 → 1.392 | +2.28% | +1.64% | +0.94% |
+
+Keep replay opt-in. The default setting of zero skips recording and its host allocation. The [combined build](execution.md#packaged-bf16-decode) verifies the graph contents with specialized BF16 kernels. A matched timing comparison with both changes enabled remains open.
 
 ### Single row BF16 projections
 
@@ -249,7 +271,18 @@ The scratch variant specializes the active row count and accumulator storage whi
 | Split 8 | 8,192 × 256 | 32 | 4.204 → 4.038 | 4.168 → 3.816 |
 | Split 8 | 8,192 × 4 | 128 | 4.012 → 2.210 | 1.968 → 1.248 |
 
-The 256 × 8,192 shape improved in both conditions. At 2,048 × 8,192 the hot gain disappeared when rotating panels. A slow baseline sample affected the vocabulary head estimate. Prioritize the short projections in a model comparison. Preserve the existing prompt, multi-row and split choices and measure decode before crediting any of the operator gains.
+The 256 × 8,192 shape improved in both conditions. At 2,048 × 8,192 the hot gain disappeared when rotating panels. A slow baseline sample affected the vocabulary head estimate.
+
+The model screens specialized only the ordinary resident decode path. The 2,048 × 8,192 projection kept its generic binding. Both arms used the same packed expert kernels, 7,936-row prefill capacity, full bank and FP8 KV. They matched all 128 greedy IDs with zero expert transfers. The first 4K generic launch stopped before GPU work because its source tree identifier was missing. After that was fixed, a missing cache check in the verifier required an independent audit of the original measurement. The audit confirmed the same inputs and binaries, cache state, placement and clean teardown.
+
+| Input and first arm | TTFT s, generic → one row | Decode tokens/s | Request s | Decode gain | Request throughput |
+|---|---:|---:|---:|---:|---:|
+| 4K, generic first | 0.439 → 0.522 | 129.69 → 133.54 | 1.419 → 1.473 | +2.97% | -3.66% |
+| 4K, one row first | 0.440 → 0.435 | 129.81 → 135.23 | 1.418 → 1.375 | +4.18% | +3.16% |
+| 32K, generic first | 3.266 → 3.363 | 115.92 → 120.80 | 4.362 → 4.414 | +4.21% | -1.19% |
+| 32K, one row first | 3.328 → 3.331 | 115.17 → 120.38 | 4.431 → 4.386 | +4.53% | +1.03% |
+
+The first three pairs used a scratch selector on `01ffc174`. The final 32K pair used the `58fd52b3` release dispatch with a test switch that changed only resolution of the three optional kernel symbols. Both 32K comparisons favored specialization in every decode window (32, 32, 32 and 31 intervals). Longer TTFT erased the decode savings in both generic-first runs. Keep the specialization for its repeated decode gain and treat complete request time as mixed.
 
 ### Single row expert projections
 
@@ -377,6 +410,33 @@ On `01ffc174`, the first 16 decode intervals at 128K averaged 92.58 tokens/s. Th
 
 All three builds canceled before output and reproduced the fresh 32K continuation. The combined build retired one 7,936-row chunk before cancellation. Its four context runs retained at least 5,803 MiB free. Default deployment remains a separate release step.
 
+### Packaged BF16 decode
+
+Revision `58fd52b3` combines one-row BF16 projections with optional GDN replay. The public runner used the default graph setting of zero, the full resident bank, FP8 KV and automatic 7,936-row prefill. Every archived output ID and chunk boundary matched. Measured expert traffic was zero, and the four contexts retained at least 5,811 MiB free. Times exclude startup.
+
+| Revision | Input + output | Request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
+|---|---|---:|---:|---:|---:|---:|
+| 58fd52b3 | 3,964 + 128 | 1.401 | 0.449 | 8,837.82 | 133.40 | 135.62 |
+| 58fd52b3 | 32,612 + 128 | 4.761 | 3.608 | 9,038.25 | 110.16 | 107.48 |
+| 58fd52b3 | 63,362 + 128 | 7.723 | 6.655 | 9,521.62 | 118.89 | 113.93 |
+| 58fd52b3 | 128,000 + 64 | 14.121 | 13.583 | 9,423.47 | 117.16 | 117.92 |
+
+The independent 32K run fell from 114.72 to 110.16 decode tokens/s versus `01ffc174`. The fresh 32K request after cancellation also fell from 115.21 to 106.92 tokens/s, with TTFT nearly unchanged at 3.314 and 3.323 s. The [controlled comparisons](execution.md#single-row-bf16-projections) both favored the specialized kernels.
+
+The two slower runs had different timing patterns. The packaged run lagged throughout. The post-cancellation slowdown appeared mainly in the second half. Each window below measures consecutive decode intervals in tokens/s, starting after the first token.
+
+| 32K run | 1–32 | 33–64 | 65–96 | 97–127 |
+|---|---:|---:|---:|---:|
+| Prior package | 115.51 | 115.21 | 113.42 | 114.78 |
+| BF16 package | 108.94 | 111.49 | 109.89 | 110.37 |
+| Prior package after cancellation | 113.42 | 116.56 | 116.23 | 114.68 |
+| BF16 package after cancellation | 116.58 | 114.32 | 97.55 | 101.53 |
+| Release selector, one row | 120.91 | 119.67 | 121.38 | 119.56 |
+
+No sampled hardware thermal slowdown flag was active in these runs. Repeat the packaged workload with matched startup and cancellation history before attributing the discrepancy to a specific cause.
+
+With capture set to 1, a separate 4K profile verified all 128 IDs and joined 3,810 successful driver launches to 152,400 GPU nodes. Each of the 30 GDN layers replayed a stable 40-node sequence for 127 steps. Each sequence included four unsplit, four split-4 and seven split-8 specialized BF16 projections. The profiler combined two log writes, so the original checker missed the ready-time cache snapshot. A second audit verified the combined marker, original manifest, ten final entries and teardown. Use the trace for execution coverage only. It cannot establish a speedup or cache identity at readiness.
+
 ### Host fallback at 20 GiB
 
 All three builds used a 7,704-slot bank at 20 GiB. Each reproduced both archived continuations with the same transfer counts. On `01ffc174` the host routed two fresh 3,964 + 128 requests in sequence with FP8 KV, a 4,096-row workspace and no cached prompt tokens. Each miss loaded one expert record.
@@ -387,6 +447,8 @@ All three builds used a 7,704-slot bank at 20 GiB. Each reproduced both archived
 | Second | 4,819 | 1.733 | 26.61 | 6.506 |
 
 The second request reached its first token sooner but decoded more slowly. Whole-request transfer counts alone cannot explain the decode rate. Separate prompt and decode transfers in the next comparison.
+
+The follow-up at `58fd52b3` also matched both archived outputs and the same transfer counts. Its first and second requests took 7.383 and 5.519 s at 28.63 and 33.24 decode tokens/s respectively. The order of the decode rates reversed between builds. These checks establish correct fallback behavior under memory pressure.
 
 The initial fallback verifier required a shutdown message emitted only by the fully resident path. A supplemental check validated the original host-route log, closed memory account, zero retained device bytes, exact outputs and transfer accounting. It rejected four altered logs. No rerun was needed.
 
