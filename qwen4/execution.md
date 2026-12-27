@@ -482,6 +482,15 @@ The four packaged receipts use the same prompt and output IDs, the same prefill 
 
 The optional resident GDN graph cache holds one stable key per eligible layer and its capacity equals that layer count. The compared eager 32K runs had replay disabled. An LRU versus LFU test needs a workload with graph eviction pressure.
 
+A same-binary 32K screen also compared the promoted opt-in GDN replay in fresh and natural-prelude scenarios. Both pairs matched the output IDs and full-bank placement, with FP8 KV and zero expert transfers. The enabled arms verified admission of 30 graph-eligible GDN layers.
+
+| History and order | Eager → replay decode tokens/s | Eager → replay request s |
+|---|---:|---:|
+| Fresh, eager first | 119.06 → 125.08 | 4.527 → 4.263 |
+| Natural prelude, replay first | 117.33 → 124.83 | 4.412 → 4.492 |
+
+Decode improved 5.06% and 6.39%. Complete request time improved in the first pair and regressed in the second as TTFT changed. The 32K screen establishes the admitted configuration and output parity. The separate 4K CUDA trace remains the direct replay-count evidence. Keep replay opt-in while request latency remains mixed.
+
 #### Isolated fresh 32K on main
 
 The promoted engine at `6b85a5a4` ran the 32,612-token prompt and 128-token continuation in a fresh process after the standard three-token warmup. The native package, archived IDs, automatic 7,936-row prefill, FP8 KV, eager GDN, and full expert bank were verified. Decode was **118.22 tokens/s**, TTFT was 3.435 s, and the request took 4.509 s. Admission-to-retirement means were 8.436, 8.449, 8.442, and 8.389 ms across the four windows. The corresponding decode rates were 118.13, 117.98, 118.07, and 118.73 tokens/s. Measured expert transfers were zero. The run took 44.656 s including startup and shutdown and retained at least 6,863 MiB free.
