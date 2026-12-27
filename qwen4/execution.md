@@ -600,6 +600,8 @@ Median checkpoint allocation, capture and restore took 0.099, 2.249 and 1.532 ms
 
 The 3,839-token witness uses a forced split. A separate live control repeated the exact natural 3,964-token serving prompt as a single scored chunk on the 7,936-row plan. A private 110,204,416-byte checkpoint reproduced the first two archived choices, next-row BF16 logits and the state frontier across restore. It refused both artificial split schedules and a key with altered IDs. An interrupted copy refused continuation. The one-owner correctness grant took 43.678 s including startup. Repeat-prompt serving timing and concurrent owners remain unmeasured.
 
+An unconditional greedy repeat can reuse the saved first choice under an exact owner and prompt key. Sampling or constraints require an immutable, unfiltered 496,640-byte BF16 score row and each request's own sampler. The same Rust sampler matched fresh selection and its reference on a synthetic full-width row across 20 configurations. The restored first draw uses committed position 3,964. Using zero changed three of four tested choices. The device witness retained score digests, so the sampled serving path still needs exact raw-score capture and live verification. A full hit also needs explicit progress and cached-token reporting because no new prefill quantum is submitted.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.
