@@ -51,7 +51,7 @@ This traced comparison saved 62.223 s to runtime readiness with driver caching d
 | Reverse, disabled | 0.700 | 6.539 | 6.655 | 0.543 | 108.33 | 1.715 |
 | Reverse, reused | 0.220 | 6.500 | 6.720 | 0.587 | 90.76 | 1.986 |
 
-The catalog loaded 300 and 480 ms faster with application caching. Runtime readiness improved by 1.515 s in the first pair and took 65 ms longer in reverse. A separate traced warm start opened all ten entries read-only with identical file hashes. Keep the measured catalog improvement separate from whole-startup claims. Repeat with cold and primed driver caches, isolating initialization outside catalog loading. The application cache is retained for the next batch. The source tree at `1a942ab2` matches the measured revision.
+The catalog loaded 300 and 480 ms faster with application caching. Runtime readiness improved by 1.515 s in the first pair and took 65 ms longer in reverse. A separate traced warm start opened all ten entries read-only with identical file hashes. Keep the measured catalog improvement separate from whole-startup claims. Repeat with cold and primed driver caches, isolating initialization outside catalog loading. The application cache merged with the resident decode changes. The source tree at `1a942ab2` matches the measured revision.
 
 ### Pack once before top-k consumers
 
@@ -146,7 +146,7 @@ The adaptive planner grows by 256 rows only while the full bank, routing metadat
 
 ### Explicit prefill widths
 
-A local planner check on `93414d51` honored both requested widths for 3,964 + 128. At 2,048 rows the two chunks used 2,048 and 1,916 rows. The request recorded 17,731 expert hits, 1.156 s TTFT, 101.96 decode tokens/s and 2.402 s total. At 4,352 rows a single chunk used 3,964 rows, with zero hits, 0.475 s TTFT, 106.58 tokens/s and 1.667 s total. Both kept the full bank resident, transferred zero experts and matched the archived output. A canceled 2,048-row run emitted no tokens and its fresh retry also matched. Use the smaller setting when memory requires it. The split also changes how the engine accesses experts.
+A local planner check on `93414d51` honored both requested widths for 3,964 + 128. At 2,048 rows the two chunks used 2,048 and 1,916 rows. The request recorded 17,731 expert hits, 1.156 s TTFT, 101.96 decode tokens/s and 2.402 s total. At 4,352 rows a single chunk used 3,964 rows, with zero hits, 0.475 s TTFT, 106.58 tokens/s and 1.667 s total. Both kept the full bank resident, transferred zero experts and matched the archived output. A canceled 2,048-row run emitted no tokens and its fresh retry also matched. Startup rejected 4,097 rows because widths above 4,096 must be multiples of 256. Use the smaller setting when memory requires it. The split also changes how the engine accesses experts.
 
 ### Adaptive prefill results
 
@@ -223,13 +223,14 @@ Neither workload showed a decode gain in both orders. At 32K both whole-layer re
 
 ### Resident GDN graph replay
 
-A scratch comparison on `6cfb298d` replayed the 30 resident GDN layers while leaving the other stages eager. The first 3,964 + 128 pair included capture warmup. Both arms matched the reference IDs and stage coverage with zero expert transfers. The replay counters recorded 30 captures and 3,810 subsequent uses over 127 decode intervals.
+A scratch comparison on `6cfb298d` replayed the 30 resident GDN layers while leaving the other stages eager. Each arm served 3,964 + 128 after warmup. Both orders matched the reference IDs and stage coverage with zero expert transfers. Each replay run recorded 30 captures and 3,810 subsequent uses over 127 decode intervals. The request column excludes warmup. The final column adds warmup for both arms, including capture for replay. Both measures exclude startup.
 
-| First arm | TTFT s, eager → replay | Decode tokens/s | Request s | Decode gain | Request throughput |
-|---|---:|---:|---:|---:|---:|
-| Eager | 0.437 → 0.445 | 108.38 → 110.36 | 1.609 → 1.595 | +1.83% | +0.83% |
+| First arm | TTFT s, eager → replay | Decode tokens/s | Request s | Decode gain | Request throughput | Throughput including warmup |
+|---|---:|---:|---:|---:|---:|---:|
+| Eager | 0.437 → 0.445 | 108.38 → 110.36 | 1.609 → 1.595 | +1.83% | +0.83% | +0.71% |
+| Replay | 0.463 → 0.463 | 108.07 → 110.26 | 1.638 → 1.615 | +2.02% | +1.48% | +1.24% |
 
-Reverse the order before crediting this small difference. The control predates the signed integer projections, so recheck any repeatable benefit on the combined package.
+Warmup plus request time fell from 1.690 to 1.678 s and from 1.720 to 1.699 s. All 30 entries fit without eviction. Retest opt-in replay against eager submission on the signed integer build. Keep capture disabled as the control and verify cancellation and graph retirement before enabling it more broadly.
 
 ### Single row BF16 projections
 
@@ -353,7 +354,7 @@ On `f5c36b62` the same cancellation and fresh-request trace showed 91.098 ms of 
 
 ### Resident prefill results
 
-The packaged build at `f5c36b62` includes the startup cache and parallel n-gram reads for fully resident prefill of at least 512 rows. Revision `6cfb298d` adds paired expert tiles and has the same tree as `8bc59777`. The combined package at `01ffc174` adds explicit prefill placement and signed integer decode. All three used automatic sizing with all 10,240 expert slots, FP8 KV and 7,936-row capacity. Each run matched archived greedy IDs with zero expert transfers during the request. Startup is excluded.
+The packaged build at `f5c36b62` includes the startup cache and parallel n-gram reads for fully resident prefill of at least 512 rows. Revision `6cfb298d` adds paired expert tiles and has the same tree as `8bc59777`. The combined package at `01ffc174` adds explicit prefill placement and signed integer decode. The combined revision merged into integration at `f25c4765` with an identical source tree. All three used automatic sizing with all 10,240 expert slots, FP8 KV and 7,936-row capacity. Each run matched archived greedy IDs with zero expert transfers during the request. Startup is excluded.
 
 | Revision | Input + output | Request s | TTFT s | Prefill tokens/s | Decode tokens/s | Last 16 tokens/s |
 |---|---|---:|---:|---:|---:|---:|
@@ -367,10 +368,27 @@ The packaged build at `f5c36b62` includes the startup cache and parallel n-gram 
 | 6cfb298d | 128,000 + 64 | 14.286 | 13.641 | 9,383.81 | 97.61 | 95.25 |
 | 01ffc174 | 3,964 + 128 | 1.433 | 0.453 | 8,750.83 | 129.54 | 130.08 |
 | 01ffc174 | 32,612 + 128 | 4.499 | 3.392 | 9,613.51 | 114.72 | 112.23 |
+| 01ffc174 | 63,362 + 128 | 7.725 | 6.627 | 9,560.53 | 115.73 | 116.60 |
+| 01ffc174 | 128,000 + 64 | 14.201 | 13.597 | 9,413.59 | 104.44 | 112.76 |
 
 These are separate qualification runs. The first build correctly declined application caching because the cache root was group-writable (0775). With a private root (0700), the second populated ten entries that remained unchanged through the next start. Use the matched pairs above to isolate each change. On the second build, resident decode varied by only 1.27 tokens/s from 32K through 128K. This series does not locate the point where offloading begins.
 
-The first two builds canceled cleanly before output and matched a fresh 32K continuation. At 20 GiB both used the 7,704-slot fallback, matched the two reference outputs and transferred 10,704 and 4,819 expert records respectively. These checks establish fallback behavior separately from the resident speed measurements.
+On `01ffc174`, the first 16 decode intervals at 128K averaged 92.58 tokens/s. The first two took 21.986 and 14.395 ms. The remaining 47 after that opening window averaged 109.20 tokens/s. The last 16 reached 112.76 tokens/s, close to the 32K and 64K tails. With only 63 intervals, the early slowdown weighs more heavily in the 128K average. All 10,240 experts were resident and no expert transfers occurred. Match generation lengths and compare early and late windows before inferring a sustained context penalty.
+
+All three builds canceled before output and reproduced the fresh 32K continuation. The combined build retired one 7,936-row chunk before cancellation. Its four context runs retained at least 5,803 MiB free. Default deployment remains a separate release step.
+
+### Host fallback at 20 GiB
+
+All three builds used a 7,704-slot bank at 20 GiB. Each reproduced both archived continuations with the same transfer counts. On `01ffc174` the host routed two fresh 3,964 + 128 requests in sequence with FP8 KV, a 4,096-row workspace and no cached prompt tokens. Each miss loaded one expert record.
+
+| Request | Misses and transfers | TTFT s | Decode tokens/s | Request s |
+|---|---:|---:|---:|---:|
+| First | 10,704 | 2.928 | 31.80 | 6.922 |
+| Second | 4,819 | 1.733 | 26.61 | 6.506 |
+
+The second request reached its first token sooner but decoded more slowly. Whole-request transfer counts alone cannot explain the decode rate. Separate prompt and decode transfers in the next comparison.
+
+The initial fallback verifier required a shutdown message emitted only by the fully resident path. A supplemental check validated the original host-route log, closed memory account, zero retained device bytes, exact outputs and transfer accounting. It rejected four altered logs. No rerun was needed.
 
 ### Precomputed GDN inverse norms
 

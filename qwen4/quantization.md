@@ -28,6 +28,8 @@ An aggressive follow-up is W4A4 on selected GDN linears. [Minima](https://arxiv.
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
 
+The [4K fallback on the packed decode build](execution.md#host-fallback-at-20-gib) also admitted 7,704 records. Its second request still transferred 4,819 records, or 7.96 GiB. Include repeated-request traffic and decode tokens/s in the precision comparison even if a smaller format falls just short of full residency.
+
 The 20 GiB control maps the 970 MiB token embedding to pinned host memory. Its placement records 1,017,118,720 mapped bytes and no staging ring. The earlier estimate counted 484.05 MiB of embedding savings toward device capacity. That saving applies only to host memory here. The corrected **device estimates** retain the existing 1,671,616 bytes of slack and replace each resident BF16 matrix below with one byte per weight plus four bytes per output row.
 
 | Object | Shape or scope | BF16 MiB | Saved MiB |
