@@ -90,6 +90,12 @@ The isolated shared down and GDN Z wide runs passed the same integer checks. The
 
 At 7,936 rows the GDN Z operator saved more time than either shared-expert arm and used more workspace. Its native recurrent state still needs a drift and held-out sequence test. Treat these runs as operator controls with fixed inputs.
 
+#### GDN Z through the readout
+
+A CPU replay recomputed the verified integer Z checkpoint and carried the resulting BF16 projection through the actual sigmoid, RMS weights and BF16 output projection, using captured layer-zero recurrence output. Z feeds the gated readout. With QKV, A and B fixed, the layer’s recurrence and FIR history are independent of Z. Changed readout can affect later layers and future steps.
+
+Across 33 prefill rows, pooled relative L2 was 1.294% at Z and 0.512% after the output projection against paired BF16. The last prefill row measured 0.717%. Two low-norm rows measured 4.64% and 4.42% with absolute L2 deltas of 0.00301 and 0.00280. The BF16 replay and native output differed by 0.013% pooled. One forced decode row measured 0.556% against paired BF16, as a sensitivity check for the arithmetic. Preserve BF16 singleton execution. Native readout, accumulation across layers, long-context quality and complete-request timing remain open.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
@@ -193,7 +199,9 @@ A bounded round-trip used three deterministic sampled experts in each of 40 laye
 
 Sizing every slot to the largest sampled record projected 720 MiB saved. The full-bank scan read the two raw scale planes of every expert and reproduced all 120 original size receipts and their exact scale digest. The largest projected stride was 1,708,032 bytes, versus 1,699,840 in the sample. At that uniform stride the full bank would save 640 MiB. At each layer's maximum it would save 758 MiB, and individually padded records would save 865.68 MiB before extra addressing. These counts include the dictionaries, restart indexes, literal escapes and padding. The corrected 20 GiB plan still needs about 2,150 MiB after the fixed-weight cuts. At 24 GiB and fixed 4,096-row prefill, the actual BF16-head planner receipts give a narrower target. After accounting for every missing native slot and the current device route charge, the 640 MiB uniform saving leaves an arithmetic budget of 448.07 MiB for new workspace at 32K and 88.07 MiB at 64K. At 128K the resulting bank remains 631.93 MiB over. The current static route requires the native record stride. A smaller bank needs new typed addressing and an unpack path, with actual admission and complete-request timing measured separately.
 
-A CUDA witness rebuilt two real records byte for byte and matched the native projection outputs. Cache-hot expert compute took 10.60–10.62 µs using native records and 17.68 µs including compact reconstruction. Reconstruction alone took 7.17–7.18 µs, including 1,576,960 bytes of device copies and 196,608 newly decoded scale bytes. The scale decoder alone took 3.84–3.86 µs. The 1,773,568-byte rebuild buffer and four-byte status are for one active record. This is a two-record operator screen. Keep the native hot path and test tile-local consumption before implementing compact-bank admission.
+A CUDA witness rebuilt two real records byte for byte and matched the native projection outputs. Cache-hot expert compute took 10.60–10.62 µs using native records and 17.68 µs including compact reconstruction. Reconstruction alone took 7.17–7.18 µs, including 1,576,960 bytes of device copies and 196,608 newly decoded scale bytes. The scale decoder alone took 3.84–3.86 µs. The 1,773,568-byte rebuild buffer and four-byte status are for one active record. This is a two-record operator screen.
+
+A tile-local CUDA variant decoded the same streams to shared memory and reused native dot arithmetic. Both records reproduced the original BF16 projection digests. Malformed dictionary, restart and payload cases set an error and left the affected tile unpublished. The compact path needed no global rebuild buffer. With the same 64-block geometry, the raw-scale control took 14.59–14.61 µs and the compact tile took 17.05–17.30 µs. Native in that run took 10.51–10.62 µs. The raw and compact controls exceeded their 10% and 15% overhead limits. Keep the native path. A grouped multi-expert geometry and actual compact-bank admission remain untested.
 
 ### Fixed-record format checks
 
@@ -251,6 +259,10 @@ Rank experts independently within each layer on the first 192 decode steps by co
 The [partial-bank replay](execution.md#partial-bank-coverage) uses the same ranking for a different decision. At 128 fixed experts per layer, 95.57% of individual requests hit the subset, yet every held-out token needed at least one expert outside it. A mixed format can still serve both groups on device if they fit. Measure dispatch cost separately from host traffic.
 
 This is a locality diagnostic and an optimistic same-session test. A static checkpoint has to work across users and languages. Use counts for execution cost, then measure error from real swaps. [Routing-only allocation](https://arxiv.org/abs/2610.20826) failed to consistently beat uniform allocation on a related Qwen MoE. A rare specialist can still be important.
+
+### Matched two-expert format allocation
+
+Two frozen layer-zero EXL3 gate/up records (3.5-bit W56 and 4-bit W64) and their official BF16 weights were compared with native down fixed. Two calibration conversations gave 86 routed contributions. Two held-out conversations gave 57, including four decode contributions. Calibration chose expert 116 for the one W64 upgrade. At the same projected 3,170,304-byte two-record charge, its held-out pooled relative L2 was 7.451% versus 7.757% for upgrading expert 93 instead. Separate uniform W56 used 3,039,232 bytes and scored 7.776%. Errors include the original BF16 route weight for each contribution. The CPU screen uses weight-only comparison with BF16 arithmetic boundaries. Expert 116 contributes 46 of the 57 held-out observations. A matched native W64 operator trial on the archived operands, additional layers, down-format controls and compact residency remain open.
 
 ## Split prefill check
 
