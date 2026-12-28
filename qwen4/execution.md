@@ -928,7 +928,7 @@ A subsequent private Rust build type-checked the graph and owner binding with wa
 | Off first | 26.05 tokens/s | 40.38 tokens/s | 5.566 s | 3.971 s |
 | Hybrid first | 26.14 tokens/s | 40.05 tokens/s | 5.581 s | 4.005 s |
 
-The follow-up timing includes activation. Across all three requests, hybrid saved 1.534 and 2.572 s from the first request's start. Including runtime startup and cleanup, hybrid saved 5.164 s in the first order and took 2.397 s longer in reverse. Keep inventory-derived activation for the measured follow-up. The separate fixed owner graph established device-argmax parity. The corresponding dynamic graph device-argmax comparison remains open.
+The follow-up timing includes activation. Across all three requests, hybrid saved 1.534 and 2.572 s from the first request's start. Including runtime startup and cleanup, hybrid saved 5.164 s in the first order and took 2.397 s longer in reverse. Keep inventory-derived activation for the measured follow-up. A separate same-binary comparison selected unconstrained device argmax throughout the same three-request sequence. Both runs matched all 768 output IDs and their expected inventories, with zero host score rows. After coding, the hybrid run filled 37 records, retained 5,120 pins and checked all 2,540 selected layer steps. The graph drained after its final reader and both owners cleaned up. Each follow-up had one decode transfer. These runs used shared GPU admission and verified IDs and ownership. Raw score hashes and matched whole-machine device-argmax timing remain open.
 
 ### What changes for MTP
 
