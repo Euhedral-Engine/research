@@ -215,6 +215,8 @@ An offline top-two rerank applied to tied INT8 winners matched the BF16 winner i
 
 The preserved BF16 reference also matched all 512 outputs of a separate natural coding request. The same-binary plain INT8 and retry arms both chose ID 18,098 at output 217, where BF16 chose ID 16,349. Retry authenticated 48 KiB across six ties, none at the first divergent position. The full retry continuation matched plain INT8. All arms used FP8 KV and all 10,240 experts without transfers, and the guards stayed below 46 s. Keep BF16 as the default head. The earlier 128K result remains evidence for those two ties.
 
+The coding archive retains a digest of the BF16 score row at output 217. It does not contain the full score vectors or the final BF16 head input at that position. The original BF16 winner would have won an equal INT8 score against the higher-ID chosen token, so the recorded result is outside the equality-tie rule. The archive cannot establish the BF16 winner's INT8 rank or margin. A further recovery screen would need a frozen-prefix replay to capture both score vectors and verify the BF16 vector against its archived digest.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
