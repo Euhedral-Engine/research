@@ -238,14 +238,15 @@ At 24 GiB and 32K with FP8 KV and a fixed 4,096-row prefill limit, a CPU replay 
 
 The rollback restored the original BF16 head, all 128 output IDs, 10,126 slots, and 10,012 request-time expert transfers. It made zero retries. The request-time gain held against both BF16 runs. Startup plus request was 2.283 s shorter than the initial BF16 run and 0.219 s longer than rollback. This comparison measures the combined head and residency change at the capacity boundary.
 
-A second boundary test at 25 GiB used a 128,000-token prompt, FP8 KV, and the same 4,096-row prefill limit. BF16 admitted 10,093 slots and transferred 10,435 expert records during generation. The authenticated INT8 head and margin retry admitted all 10,240 slots, loaded them during startup, and transferred zero experts during the request. Both arms matched all 64 archived output IDs. The candidate authenticated 32 KiB across four retries, including the scored prefill boundary and the previously divergent output 59.
+A second boundary test at 25 GiB used a 128,000-token prompt, FP8 KV, and the same 4,096-row prefill limit. BF16 admitted 10,093 slots and transferred 10,435 expert records during generation. The authenticated INT8 head and margin retry admitted all 10,240 slots, loaded them during startup, and transferred zero experts during the request. All three arms matched all 64 archived output IDs. The candidate authenticated 32 KiB across four retries, including the scored prefill boundary and the previously divergent output 59.
 
 | 25 GiB / 128K | Startup (s) | Request (s) | Startup plus request (s) | Decode (tokens/s) |
 | --- | ---: | ---: | ---: | ---: |
 | BF16 partial bank | 37.497 | 29.890 | 67.387 | 25.80 |
 | INT8 and margin retry, full bank | 41.767 | 16.444 | 58.211 | 114.35 |
+| Fresh BF16 rollback, partial bank | 37.557 | 29.378 | 66.935 | 27.39 |
 
-This process order again measures both changes together. The fresh BF16 rollback remains open.
+The rollback restored the original BF16 head, 10,093 partial slots, 10,435 request-time expert transfers, zero retries, and clean teardown. The candidate shortened the request by 12.934–13.445 s and startup plus request by 8.724–9.176 s against the two BF16 runs. The three arms measure the combined head and residency change at the capacity boundary. Keep BF16 as the default head.
 
 ## The 20 GiB test case
 
@@ -421,7 +422,16 @@ A separate live Flash startup probe exercised the asynchronous compact publisher
 
 A follow-up live run carried the confirmed compact owner and its reservation through fixed-weight allocation, loading, padding, and n-gram table construction. At 24 GiB and 32K context, the internal model held the 17,293,238,528-byte compact allocation and the 4,633,597,440-byte fixed device arenas, selected 6,912 prefill rows, and allocated zero native expert slots. The guard completed in 48.667 s and tracked device bytes returned to zero. The harness withheld the model from serving before any compact graph reader could run. A private follow-up bound the compact bank to ordinary prefill and singleton decode across all 40 layers. CPU checks covered graph selection and bank retention when retirement cannot be confirmed.
 
-The integrated live run served four requests at 24 GiB and 32K with the BF16 head, FP8 KV, and automatic 6,912-row prefill. The 32,612-token prompt took four 6,912-row chunks and a 4,964-row tail. The 4,104-token control used 4,096 and eight rows, and two one-token requests exercised reset. Each request matched both archived output IDs and both full BF16 score-row hashes. The run recorded 360 compact prefill layer submissions, 7,615 compact waves, 160 compact singleton submissions, and zero native fetch attempts or request-time expert transfers. It confirmed the final reader and returned tracked device bytes to baseline. The score-capture process stayed within 60.730 s, with 43.22 °C peak and 7,798 MiB minimum free. A matched full-output throughput comparison remains open.
+The integrated live run served four requests at 24 GiB and 32K with the BF16 head, FP8 KV, and automatic 6,912-row prefill. The 32,612-token prompt took four 6,912-row chunks and a 4,964-row tail. The 4,104-token control used 4,096 and eight rows, and two one-token requests exercised reset. Each request matched both archived output IDs and both full BF16 score-row hashes. The run recorded 360 compact prefill layer submissions, 7,615 compact waves, 160 compact singleton submissions, and zero native fetch attempts or request-time expert transfers. It confirmed the final reader and returned tracked device bytes to baseline. The score-capture process stayed within 60.730 s, with 43.22 °C peak and 7,798 MiB minimum free.
+
+The first fresh-process timing pair used the same private serving build, a 32,612-token prompt, and 128 archived outputs. Both arms matched every output ID and retired all tracked device allocations. Native used 10,126 expert slots and 4,096 automatic prefill rows. Compact used no native slots and 6,912 automatic rows.
+
+| 24 GiB / 32K, native first | Readiness (s) | Time to first token (s) | Request (s) | Decode (tokens/s) | Startup through cleanup (s) | Request expert transfers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native partial bank | 37.712 | 8.543 | 13.392 | 26.19 | 51.225 | 10,012 |
+| Compact full bank | 51.766 | 4.054 | 5.195 | 111.36 | 57.083 | 0 |
+
+Compact shortened the request by 61.2%. Startup through cleanup took 5.858 s longer. This pair measures the combined effect of full compact residency and a wider automatic prefill at the same cap. The reverse order remains open.
 
 ### Fixed-record format checks
 
