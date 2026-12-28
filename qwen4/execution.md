@@ -960,6 +960,8 @@ In the two cold coding comparisons, live requests took 4.611 and 4.376 s versus 
 
 The file access reproduced in both orders. The timing differences reversed direction, and the cache seed did not close the earlier 265–516 ms cold request gap.
 
+The untraced first proposals charged 609.604 and 482.589 ms to the host interval after anchor-copy return and through argmax submission. The following key read took 0.122–0.272 ms. The target prefill had already retired and committed, and the verifier ran after the proposal returned. This interval includes ATen dispatch and any waits within it. A bounded CUDA API and GPU activity trace of the first cold and first warm proposals can distinguish host-side first-use cost from device activity without adding a fence to the proposal path.
+
 
 | Paired process order | Absent / idle / live decode (tokens/s) | Absent / idle / live request (s) | Absent / idle / live first request after readiness (s) |
 |---|---:|---:|---:|
