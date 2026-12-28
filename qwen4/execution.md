@@ -812,7 +812,9 @@ At the first span and tail, the earliest and latest part setup times were about 
 
 A private 3,964+128 comparison on the reviewed read-lookahead head reused the eight existing 1 MiB loans. The candidate wrote directly into the pinned destination and kept every keyed read, including duplicates, in its original output position. Both arms reproduced all 128 archived IDs, the same placement and quanta, 7,928 reads per part and all eight ordered payload checksums. The audit observed zero pinned dispatches in the ordinary arm and eight in the candidate.
 
-In the instrumented process order, gather publication moved from 112.043 to 48.205 ms after admission. Time to first token moved from 499.842 to 434.338 ms. The trace-off process pair and reverse order are pending.
+In the instrumented process order, gather publication moved from 112.043 to 48.205 ms after admission. Part setup spread narrowed from 84.985 to 3.629 ms. The ordinary path issues the full list from each part frame. The owned path starts a bounded window and refills it as credits return, so both submission cadence and pageable copies changed.
+
+In the first trace-off order, the ordinary and pinned requests reproduced the archived IDs and exact quanta. Measured device allocations and charged placement matched. The observed free memory and unused planner slack were each 64 KiB higher in the pinned process. Time to first token fell from 504.015 to 432.822 ms. Request time fell from 1.443 to 1.369 s, a 5.10% reduction, and decode moved from 135.25 to 135.60 tokens/s. The reverse order is pending.
 
 ### Precomputed GDN inverse norms
 
