@@ -234,8 +234,9 @@ At 24 GiB and 32K with FP8 KV and a fixed 4,096-row prefill limit, a CPU replay 
 | --- | ---: | ---: | ---: | ---: |
 | BF16 partial bank | 37.848 | 12.952 | 50.800 | 26.75 |
 | INT8 and margin retry, full bank | 43.368 | 5.150 | 48.517 | 111.72 |
+| Fresh BF16 rollback, partial bank | 34.925 | 13.373 | 48.298 | 25.78 |
 
-This process order measures the combined head and residency change at the capacity boundary. The fresh BF16 rollback remains open.
+The rollback restored the original BF16 head, all 128 output IDs, 10,126 slots, and 10,012 request-time expert transfers. It made zero retries. The request-time gain held against both BF16 runs. Startup plus request was 2.283 s shorter than the initial BF16 run and 0.219 s longer than rollback. This comparison measures the combined head and residency change at the capacity boundary.
 
 ## The 20 GiB test case
 
