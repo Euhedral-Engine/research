@@ -759,6 +759,8 @@ A subsequent private CPU witness reserved 58,492,848 bytes through startup, incl
 
 Both hash-free orders retained the exact continuation, placement and file-read count. All seven prepared spans had published their last part by graph admission in each enabled run. Summing admission-to-last-publication intervals over the eight spans gave 461.802→57.661 ms in the first order and 458.695→72.954 ms in reverse. These are host publication markers. Complete request time includes the other work and saved 202–232 ms. Keep the candidate on the research branch. Promotion requires request cancellation to reach accepted read refills, loan accounting to follow any outstanding I/O owner, and stale prepared results to be refused after successor admission.
 
+The hardened overlay adds those checks and waits for part settlement before a prepared graph can use the data. Its 113 focused CPU checks cover cancellation, late publication, a retained disk slot and teardown. The hardened 64K device audits reproduced all 128 output IDs, every archived payload digest, 689,987 reads and the same 16 and 32 MiB pinned high-water marks. Accepted file reads again overlapped the preceding graph at all seven handoffs. It reserved an extra 58,493,592 host bytes. Both audits drained and closed their accounts. Hash-free timing of the hardened source remains in progress.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.
