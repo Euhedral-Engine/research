@@ -532,6 +532,8 @@ A separate count replay divided the same payload budget across the last one, two
 
 No longer history met the screen of three additional percentage points at both 64K and 128K. These budgets count retained payloads and omit indices, concurrent staging, CPU time and storage traffic.
 
+A separate committed-span replay kept one owner per retained key at the same 32,768-slot limit. It halved each carried score after a span, added the observed row frequency, and favored an existing owner at equal score. The snapshot became visible only to the next span. This matched the archived read counts for both one-span controls. At 64K, the carry policy avoided 106,154 of 689,987 reads, up from 99,586 with the best equal-split history. At 128K it avoided 212,868 of 1,500,961, up from 195,810. The increases were 0.95 and 1.14 percentage points. Replacing row frequency with the number of distinct part-local reads did worse at both lengths. Preserving a retained owner also reduced modeled new-payload copies by 47% and 55% against a full one-span replacement at 64K and 128K. These counts exclude the cost of maintaining and publishing scores and live owners. The carry policy stayed below the three-point screen. The next serving comparison keeps the one-span filter and the landed burst refill.
+
 A separate replay grew only the exact one-span policy used in the live candidate. It retains duplicated rows first within each part. The 1,024-row quota reproduced every span's live read count at 64K. The projected host reservation charges both snapshots, payloads, indices and the existing fixed allowance.
 
 | Retained rows per part | Projected host bytes | 32K reads avoided | 64K reads avoided | 128K reads avoided |
