@@ -987,7 +987,9 @@ A separate CPU sweep ran the same eight-row draft at every eligible anchor in tw
 | 4 | 35 / 27 | 169 / 129 | 18,396 / 17,349 |
 | 7 | 32 / 24 | 238 / 174 | 17,557 / 16,284 |
 
-Each window commits 83 target rows. The seven-proposal cap cuts target calls while increasing the number of rows to verify, with discarded expert routes outside the archive. The draft kept its full eight-row work at every anchor. Actual target batching, repair cost and additional draft work determine whether any cap beats ordinary decoding. Hold that boundary, the absolute positions and the target artifact fixed when scoring independent coding and tool fixtures. Existing Qwen3.8 draft weights still fail target admission with their 5,120-wide hidden stream and taps at layers 47 and 61. [Independent tap comparison](https://github.com/ggml-org/llama.cpp/pull/33695)
+Each window commits 83 target rows. The seven-proposal cap cuts target calls while increasing the number of rows to verify, with discarded expert routes outside the archive. The draft kept its full eight-row work at every anchor. Actual target batching, repair cost and additional draft work determine whether any cap beats ordinary decoding.
+
+A guarded Flash target probe at aligned anchor 512 verified all eight proposed rows against forced serial BF16 scores, including the discarded branch. It retained three input rows, repaired to token 16,349 and matched the FIR, GDN recurrence, FP8 KV, logical QSA, PLE and host frontiers at the retained boundary and after the next ordinary step. The private graph charged 451,945,536 device bytes for checkpoints and raw keys and ran under the 12.281 s guard with at least 6,688 MiB GPU memory free. Full acceptance at another aligned anchor and repair from an unaligned anchor are separate checks. Hold that boundary, the absolute positions and the target artifact fixed when scoring independent coding and tool fixtures. Existing Qwen3.8 draft weights still fail target admission with their 5,120-wide hidden stream and taps at layers 47 and 61. [Independent tap comparison](https://github.com/ggml-org/llama.cpp/pull/33695)
 
 ### Recorded one-proposal verifier schedule
 
