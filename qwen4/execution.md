@@ -390,7 +390,16 @@ An exact 64K serving pair changed only the two loaded indirect projection bodies
 | DP4A first | 103.07 → 109.09 | 6.970 → 6.898 | 9.531 → 8.415 |
 | Scalar first | 102.95 → 118.45 | 6.942 → 6.797 | 9.548 → 8.245 |
 
-DP4A improved 64K decode by 5.84% and 15.06%. Complete requests took 1.04% and 2.09% less time. The first DP4A run slowed to 74.95 tokens/s in the last 16 intervals, compared with 101.35 in its scalar control. The reverse DP4A run reached 114.14 in that window, compared with 102.19 in its control. The late slowdown did not repeat. Matched timing at 128K remains open.
+DP4A improved 64K decode by 5.84% and 15.06%. Complete requests took 1.04% and 2.09% less time. The first DP4A run slowed to 74.95 tokens/s in the last 16 intervals, compared with 101.35 in its scalar control. The reverse DP4A run reached 114.14 in that window, compared with 102.19 in its control. The late slowdown did not repeat.
+
+The matched 128K runs decoded positions 128,000–128,062 with the same 131,072-position capacity. All four runs matched the archived outputs and actual device allocation with zero expert movement.
+
+| 128K process order | Decode tokens/s, scalar → DP4A | Request s, scalar → DP4A | Median admission to retirement, scalar → DP4A (ms) |
+| --- | ---: | ---: | ---: |
+| DP4A first | 101.98 → 119.14 | 12.206 → 12.123 | 9.601 → 8.281 |
+| Scalar first | 102.80 → 117.01 | 12.191 → 12.141 | 9.536 → 8.455 |
+
+Decode improved 16.82% and 13.82%. Complete requests took 0.68% and 0.41% less time. The first and last 16 decode intervals improved in both orders. The earlier 128K regression did not reproduce on the current stack under matched capacity. Retain uniform DP4A dispatch for the tested build.
 
 Replaying the archived intervals by actual decode position shows where the earlier result varied. At 64K, DP4A improved seven of eight order-by-quarter throughput comparisons. At 128K it slowed the first 16 and final 15 intervals in both orders. Scalar to DP4A throughput changed from 94.85 to 89.55 and 96.47 to 92.04 tokens/s in the first window, and from 98.75 to 89.05 and 103.28 to 96.62 in the final window. Median admission-to-retirement time increased in all four of those comparisons. The middle two quarters favored DP4A in one order. The archive used different allocations at 64K and 128K, so a position cutoff still needs a fixed-capacity timing comparison.
 
