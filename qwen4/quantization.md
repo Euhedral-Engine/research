@@ -366,12 +366,14 @@ The second native request transferred 399 or 401 expert records, down from 10,43
 
 Time from shell readiness to serving readiness was 21.325 and 27.485 s with compact, versus 3.361 and 3.988 s with native. The compact interval includes binding and publication along with sequence construction. A separate batched DMA calibration projects about 0.687 s for the full compact payload under its own synchronization path. A guarded 25 GiB BF16 run then measured 22.571 s of compact publication within 60.752 s to readiness. The loader read 17,288,704,000 payload bytes into pinned buffers in 13.493 s, spent 7.017 s on SHA-256 and 0.677 s on CRC, and spent 0.052 s enqueueing copies. The interval from enqueue return to the confirmed callback occupied 0.724 s, and callback to caller wake occupied 0.317 s. Together, reads and certificate checks accounted for 21.186 s, or 93.9% of publication. The read interval includes host file-access time. The callback interval includes driver and host scheduling. All 1,289 markers, the original 64 output IDs and final reader retirement passed. With the measured interval lengths held fixed, overlapping read and certificate work with confirmation and wakeup could hide at most 1.041 s. A private comparison now overlaps sequential file-order reads with certificate checks within each batch. The checker borrows completed slices from the existing eight staging loans. Both arms validate the same 10,240 body CRCs and SHA-256 digests, confirm the same upload markers, and reproduce all 64 archived output IDs. Both charge the same 18 MiB pinned and 7.25 MiB pageable budget for publication.
 
-| First process order | Preparation (s) | Measured read/check overlap (s) | Bank publication (s) | Readiness (s) |
-| --- | ---: | ---: | ---: | ---: |
-| Serial | 21.099 | 0.000 | 22.439 | 59.809 |
-| Worker | 16.287 | 7.434 | 17.799 | 63.304 |
+| Process order and arm | Preparation (s) | Read/check overlap (s) | Bank publication (s) | Readiness (s) | Startup through cleanup (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Serial first | 21.099 | 0.000 | 22.439 | 59.809 | 79.337 |
+| Worker second | 16.287 | 7.434 | 17.799 | 63.304 | 85.186 |
+| Worker first | 14.873 | 6.745 | 16.226 | 56.624 | 76.735 |
+| Serial second | 15.880 | 0.000 | 17.239 | 54.057 | 74.418 |
 
-The checker cut 4.640 s from publication in this order. Startup outside publication took 8.135 s longer in the worker process, including 7.378 s before shell readiness. This comparison provides a publication-stage result. The reverse order is pending.
+The checker reduced publication by 4.640 and 1.013 s and time from shell readiness to serving readiness by 3.884 and 0.850 s. The worker processes spent 7.378 and 3.418 s longer before shell readiness, outside the checker stage. All four processes produced 37 byte-identical driver-cache files from empty per-process caches. Total readiness took 3.495 and 2.567 s longer in the worker runs. Retain the checker as a publication-stage candidate. These runs do not establish an end-to-end startup improvement.
 
 The timed compact consumer handles 4,096-row chunks, an optional 1,024-row tail, and singleton decode. A separate CPU graph qualification routed prompt chunks from 17 through 4,096 rows through the existing compact consumer, including the canonical 3,964-token prompt, and refused 1–16-row prompt chunks before execution. The 25 GiB planner ledger projects an automatic width of 6,656 rows with 28,221,632 bytes remaining. The private runner still uses fixed 4,096-row chunks. A subsequent guarded pair ran the canonical 3,964-token prompt at the same 25 GiB cap with 128K capacity, BF16 head, and FP8 KV. Both arms reproduced the same 128 archived output IDs and retired cleanly. Compact ran all 40 prefill layers over 1,190 compact waves and all 5,080 singleton decode layer dispatches with zero expert transfers. The native partial bank moved 9,466 records without eviction.
 
