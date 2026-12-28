@@ -333,7 +333,16 @@ An exact join of the W48 and W64 device receipts checked matching operands, rout
 | W56 and W64 | 3,170,304 | 10.579% | 10.536% | 10.628% |
 | W64 and W56 | 3,170,304 | 10.662% | 10.725% | 10.588% |
 
-W48 for expert 116 and W56 for 93 used 69,632 fewer bytes than the W64 upgrade and had lower pooled and per-domain error in these receipts. Expert 116 contributed 46 of the 57 observations. This calculation adds per-contribution errors and preserves the original activation arithmetic. One guarded run used the city-tool and multilingual routes to check both W48 choices against W56, W64 and native, with the same six native neighbors. Every expert contribution matched its archived output digest, and all five policies matched the independently weighted BF16 combine. The W48-for-116 packet charged 13,742,080 record bytes against 13,811,712 for the W64-for-116 packet. Routed timing remains open.
+W48 for expert 116 and W56 for 93 used 69,632 fewer bytes than the W64 upgrade and had lower pooled and per-domain error in these receipts. Expert 116 contributed 46 of the 57 observations. This calculation adds per-contribution errors and preserves the original activation arithmetic. One guarded run used the city-tool and multilingual routes to check both W48 choices against W56, W64 and native, with the same six native neighbors. Every expert contribution matched its archived output digest, and all five policies matched the independently weighted BF16 combine. The W48-for-116 packet charged 13,742,080 record bytes against 13,811,712 for the W64-for-116 packet. The guarded timing run included all eight projections, weighting and combine.
+
+| Held-out route and locality | Native µs | Both W56 | W64 for 116 | W48 for 116 | Both W48 |
+|---|---:|---:|---:|---:|---:|
+| City-tool, hot | 117.52 | 118.03 | 118.38 | 117.46 | 116.32 |
+| City-tool, rotating | 137.53 | 136.76 | 136.78 | 137.17 | 136.61 |
+| Multilingual prose, hot | 118.45 | 118.51 | 117.27 | 116.65 | 117.34 |
+| Multilingual prose, rotating | 137.66 | 136.18 | 135.34 | 136.25 | 137.58 |
+
+The W48 packet medians remained within 1.6% of native. The single W48 upgrade beat W64 in both hot cases and took longer in both rotating cases. Keep it as a byte and quality candidate. Serving admission and request latency remain open.
 
 At the 20 GiB projection, a W56 baseline leaves 345,413,376 bytes for larger records, addressing and extra workspace after the proposed fixed-weight cuts. Upgrading a record to W48 adds 61,440 bytes, versus 131,072 for W64. A uniform W48 stride exceeds the budget. With two size classes and 16 new directory bytes per expert, the same budget allows 5,619 W48 upgrades with no extra workspace, 3,434 with 128 MiB, or 1,250 with 256 MiB. For matched-byte screening, 32 W48 upgrades have the same incremental record bytes as 15 W64 upgrades. These are sizing bounds. The current loader needs typed layout support and a held-out allocation study before these candidates can qualify for serving.
 
