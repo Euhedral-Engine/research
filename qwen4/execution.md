@@ -299,6 +299,9 @@ On the packed DP4A build `90d18344`, both controls set `kernels.graphs.captures-
 
 Replay merged as an opt-in feature. The resident GDN cache is private to a device stepper. Its only key is the admitted layer index, and capacity equals the admitted layer count. Changing token position, routing different experts, or opening another stepper cannot add a new key to that cache. LRU and LFU only become a meaningful comparison if a future design records multiple variants per layer or shares the cache between steppers. The default setting of zero skips recording and its host allocation. The [combined build](execution.md#packaged-bf16-decode) verifies the graph contents with specialized BF16 kernels. A matched timing comparison with both changes enabled remains open.
 
+
+On the combined prefill stack, the first fresh 32K comparison captured the same module images and matched all output IDs with the same full-bank FP8 placement. Eager and replay reached 113.69 and 125.16 decode tokens/s, with complete requests of 4.305 and 4.214 s. Including the separate warmup, they took 4.462 and 4.296 s. Replay recorded 30 captures and 3,810 measured replays. The reverse order is pending.
+
 ### Single row BF16 projections
 
 Across 126 ordinary decode intervals on `f5c36b62`, three BF16 kernel families accumulated 487.827 ms of GPU time in a 1,345.639 ms window. The 36.25% share includes work that may overlap. The same launch grid covers multiple input widths, so the trace alone cannot assign the full time to one shape.
