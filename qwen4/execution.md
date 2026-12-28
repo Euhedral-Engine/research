@@ -814,7 +814,14 @@ A private 3,964+128 comparison on the reviewed read-lookahead head reused the ei
 
 In the instrumented process order, gather publication moved from 112.043 to 48.205 ms after admission. Part setup spread narrowed from 84.985 to 3.629 ms. The ordinary path issues the full list from each part frame. The owned path starts a bounded window and refills it as credits return, so both submission cadence and pageable copies changed.
 
-In the first trace-off order, the ordinary and pinned requests reproduced the archived IDs and exact quanta. Measured device allocations and charged placement matched. The observed free memory and unused planner slack were each 64 KiB higher in the pinned process. Time to first token fell from 504.015 to 432.822 ms. Request time fell from 1.443 to 1.369 s, a 5.10% reduction, and decode moved from 135.25 to 135.60 tokens/s. The reverse order is pending.
+Both trace-off orders reproduced the archived IDs and exact quanta. Measured device allocations and charged placement matched in both pairs. The observed free memory and unused planner slack were each 64 KiB higher in the pinned processes.
+
+| First arm | Ordinary → pinned TTFT (ms) | Ordinary → pinned request (s) | Request time reduction | Ordinary → pinned decode (tokens/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | 504.015 → 432.822 | 1.443 → 1.369 | 5.10% | 135.25 → 135.60 |
+| Pinned | 451.997 → 424.340 | 1.399 → 1.358 | 2.94% | 134.16 → 136.09 |
+
+Keep direct-to-pinned reads for the tested candidate. The timing evidence covers the 3,964-row request. The proposed 2,049–4,096-row eligibility range still needs these endpoint checks on the same loan class.
 
 ### Precomputed GDN inverse norms
 
