@@ -960,7 +960,14 @@ In the two cold coding comparisons, live requests took 4.611 and 4.376 s versus 
 
 The file access reproduced in both orders. The timing differences reversed direction, and the cache seed did not close the earlier 265–516 ms cold request gap.
 
-The untraced first proposals charged 609.604 and 482.589 ms to the host interval after anchor-copy return and through argmax submission. The following key read took 0.122–0.272 ms. The target prefill had already retired and committed, and the verifier ran after the proposal returned. This interval includes ATen dispatch and any waits within it. A bounded CUDA API and GPU activity trace of the first cold and first warm proposals can distinguish host-side first-use cost from device activity without adding a fence to the proposal path.
+The untraced first proposals charged 609.604 and 482.589 ms to the host interval after anchor-copy return and through argmax submission. The following key read took 0.122–0.272 ms. The target prefill had already retired and committed, and the verifier ran after the proposal returned. This interval includes ATen dispatch and any waits within it. A bounded Nsight Systems capture then profiled one cold and one warm proposal without adding a fence or changing the proposal schedule. The guarded process matched all 512 archived output IDs, 277 proposals, 232 accepts, 45 repairs, and the terminal state.
+
+| Proposal | Capture wall time (ms) | CUDA API time covered (ms) | GPU activity time covered (ms) | Recorded kernels | Library-load calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cold | 586.119 | 452.283 | 1.603 | 194 | 41 |
+| Warm | 5.466 | 2.077 | 1.607 | 194 | 0 |
+
+The activity columns measure the union of intervals in each category. CUDA API calls can overlap recorded GPU work. Both captures recorded the same kernel signatures and launch geometry, five copies and two memsets, with 201 API-to-activity correlations. The cold library-load calls covered 338.801 ms, and kernel-launch API calls covered 100.931 ms cold versus 1.123 ms warm. Cold attention and KV, hidden normalization, input projections, and MLP together occupied about 571 ms of the proposal. Similar recorded GPU activity in the two windows locates the measured delay primarily at first-use host and driver work. This single profiled trajectory provides attribution. It does not establish a startup-inclusive gain from changing how modules load. Keep MTP off by default.
 
 
 | Paired process order | Absent / idle / live decode (tokens/s) | Absent / idle / live request (s) | Absent / idle / live first request after readiness (s) |
