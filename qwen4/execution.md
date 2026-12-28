@@ -70,9 +70,18 @@ A scratch driver on `01ffc174` varied the number of concurrent file reads while 
 | 16 → 32 | 16 | 3.004 → 2.852 | 0.152 | 10.513 → 7.958 |
 | 16 → 32 | 32 | 3.003 → 2.858 | 0.145 | 7.797 → 8.351 |
 
-Use 16 reads for the tested resident configuration. Both orders saved over 0.32 s during publication with the existing 28,377,088 pinned staging bytes and 1,792 extra bookkeeping bytes. Moving to 32 saved another 0.145–0.152 s in that stage, doubled pinned staging and slowed startup in reverse order. The current startup planner passes `memory.weight-streaming.concurrent-reads` into the bank publication window. Both eight and 16 use the 16-slot staging floor on this eight-expert route. The same setting also affects live file-backed reads, so keep the general default at eight.
+The historical warm resident configuration favored 16 reads for bank publication. Both orders saved over 0.32 s during publication with the existing 28,377,088 pinned staging bytes and 1,792 extra bookkeeping bytes. Moving to 32 saved another 0.145–0.152 s in that stage, doubled pinned staging and slowed startup in reverse order. The current startup planner passes `memory.weight-streaming.concurrent-reads` into the bank publication window. Both eight and 16 use the 16-slot staging floor on this eight-expert route. The same setting also affects live file-backed reads, so keep the general default at eight.
 
 The startup pairs seeded the application and CUDA driver caches. The publisher prefers direct I/O for aligned ranges and can retry a refused direct read through the buffered handle. The original receipts lack direct completion and retry counts, and the storage controller cache state was unmeasured. The current-build comparator passed CPU controls for completed direct and buffered bytes, retried reads, and CRC completion. Each arm preserves and checks its continuation and actual I/O counts. An arm with buffered retries can still validate publication and output, while the direct-only timing comparison requires all four arms to complete directly.
+
+The current integration ran 8, 16, 16, then 8 in separate processes with matching application and CUDA driver cache seeds. Each arm completed and CRC-checked all 10,240 expert reads, totaling 18,161,336,320 direct bytes with zero buffered completions. All four reproduced the archived continuation, kept the full bank, and retired cleanly.
+
+| First arm | Publication at 8 → 16 (s) | Runtime ready at 8 → 16 (s) |
+| --- | ---: | ---: |
+| 8 | 3.522 → 3.045 | 10.419 → 11.180 |
+| 16 | 3.373 → 3.244 | 12.070 → 12.218 |
+
+The 16-read window saved 0.128–0.477 s in publication and added 0.148–0.761 s to runtime readiness. It used the same pinned staging and 1,792 more admitted host bytes. Keep eight as the general default. Direct completion establishes the observed I/O mode, while physical storage cache state remains unmeasured.
 
 ### Pack once before top-k consumers
 
