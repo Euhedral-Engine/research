@@ -435,7 +435,9 @@ Both fresh-process timing orders used the same private serving build, a 32,612-t
 | Compact first | 52.156 | 3.965 | 5.120 | 110.00 | 57.389 | 0 |
 | Native second | 39.438 | 8.455 | 13.253 | 26.47 | 52.823 | 10,012 |
 
-Compact shortened the request by 61.2% and 61.4%. Startup through cleanup took 5.858 and 4.566 s longer. These comparisons measure the combined effect of full compact residency and a wider automatic prefill at the same cap. The two-request comparison at this cap remains open. Keep native where the full bank fits.
+Compact shortened the request by 61.2% and 61.4%. Startup through cleanup took 5.858 and 4.566 s longer. These comparisons measure the combined effect of full compact residency and a wider automatic prefill at the same cap. The startup-inclusive compact deficit was 8.228–9.566 s at the first output and 4.585–5.857 s at output 128. Native produced 34 driver-cache files and compact produced 36. Each arm reproduced its own cache contents across process orders, with 33 byte-identical files shared between the arms. The final cache files cannot determine when compilation ran or how much it contributed to readiness.
+
+The first native process in the two-request comparison kept its expert cache warm between full prefills. Both 32K requests matched all 128 archived outputs and reported zero reused prompt tokens. The second request fell from 13.156 to 10.550 s. It produced 116,355 expert-cache hits with zero misses, transfers, or evictions. Decode ran at 26.85 and 26.93 tokens/s. The native build still used the host-planned route. This control shows the low decode rate can persist without request-time expert movement. The remaining two-request arms and a startup phase comparison are pending. Keep native where the full bank fits.
 
 ### Fixed-record format checks
 
