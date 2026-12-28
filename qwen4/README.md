@@ -1,6 +1,6 @@
 # Qwen4-35B-A3B inference and mixed-precision roadmap
 
-December 27, 2026 · [Execution and measurements](execution.md) · [Quantization and memory](quantization.md) · [56 papers](papers.md) · [Earlier Dense roadmap](../quantization/README.md)
+December 28, 2026 · [Execution and measurements](execution.md) · [Quantization and memory](quantization.md) · [56 papers](papers.md) · [Earlier Dense roadmap](../quantization/README.md)
 
 ## Final RTX 5090 results
 
@@ -31,13 +31,15 @@ The follow-up branch also passed all four contexts with the default BF16 head an
 
 - **BF16 decode.** [One-row kernels](execution.md#single-row-bf16-projections) improved matched 32K decode by 4.21–4.53%. The [independent 32K package run](execution.md#packaged-bf16-decode) slowed from 114.72 to 110.16 tokens/s. The post-cancellation run also slowed, mainly in the second half. The sustained slowdown did not reproduce in 12 matched same-runtime controls. Deliberately cold private reads reproduced a separate first-token delay.
 
-- **CUDA graphs.** [Opt-in GDN replay](execution.md#resident-gdn-graph-replay) improved matched 4K decode by 2.19–2.28% on the packed baseline. All 30 graphs fit without eviction. The combined trace verified the specialized BF16 kernels inside the graphs. It did not measure their combined speedup.
+- **CUDA graphs.** [Opt-in GDN replay](execution.md#resident-gdn-graph-replay) improved decode in both matched orders at 32K and 64K on the combined stack. All 30 graphs fit without eviction. Complete request times including capture were mixed at 4K and 128K.
 
-**The best precision mix depends on what fits.** At 25–27 GiB, keep calibrated NVFP4 routed experts and test FP8 or INT8 on the always-active matrices. The measured 20 GiB plan already keeps the embedding on the host. With the five proposed device-weight changes, [the corrected expert budget](quantization.md#the-20-gib-test-case) allows 3.9504 effective bits per weight. Screen the 3.5-bit gate/up and native down combination before the uniform 4-bit option.
+**Residency at lower memory caps.** The private [INT8 head with BF16 retry](quantization.md) kept all NVFP4 experts resident at 24 GiB / 32K and 25 GiB / 128K and matched both archived BF16 continuations. Request-time transfers fell from 10,012 and 10,435 to zero as expert loading moved into startup. With both formats already resident, the short-request timing gain did not repeat in reverse order. A separate [lossless compact bank](quantization.md#exact-expert-scale-dictionary-screen) passed four private serving requests at 24 GiB with the BF16 head and eight matching full score rows. The matched full-output compact benchmark is in progress.
+
+At 20 GiB, the measured plan already maps the embedding on the host. The [3.9504-bit expert budget](quantization.md#the-20-gib-test-case) depends on qualifying five proposed device-weight cuts before testing a smaller bank.
 
 ## Ranked roadmap
 
-Rows are ordered by expected value relative to effort within each group. Cost is an engineering estimate. Small is a bounded measurement or operator change, medium spans a kernel family or conversion path, and large requires a new layout, training or serving integration. Status reflects evidence available on December 27. A proposed row has no measured Euhedral speedup.
+Rows are ordered by expected value relative to effort within each group. Small covers a bounded measurement or operator change, medium spans a kernel family or conversion path, and large requires a new layout, training or serving integration.
 
 | # | Experiment | Forms | Build | Expected effect | Cost | Go / no-go | Chapter | Status |
 |---|---|---|---|---|---|---|---|---|
