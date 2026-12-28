@@ -840,6 +840,8 @@ The guarded two-draft shadow executed 25 recursive proposals along the same shor
 
 The archived 48-output trace did preserve both expert routes for each verifier pair. All 16 matched second proposals had an observed next row with the same token and committed prefix. Joining those routes added 2,939 distinct layer-expert records to the two-row sets, or 183.7 per matched attempt with a range of 104–265. Of the 5,120 third-row expert picks, 2,181 were already in the first two rows' route set. That is 42.6% logical reuse on the matched attempts. The four first-proposal rejections and five second-proposal rejections have no corresponding third route in the archive. Measure both rejection cases in a real three-row run because a verified but discarded row still adds work. The replay measures logical records and does not establish memory traffic or three-row latency.
 
+The host frontier can now publish a repaired one- or two-row prefix from a three-row submission. Twenty-five focused model tests covered refused repairs, unchanged two-row behavior, a single QSA tail-index advance, and FP8 cache discard and append across a page boundary. The caller still has to restore the device state for the chosen cut and confirm its retirement before publishing. The tests do not exercise the three-row GPU graph.
+
 
 ### Tiled QSA selection proof
 
