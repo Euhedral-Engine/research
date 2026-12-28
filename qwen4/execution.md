@@ -900,7 +900,18 @@ A separate audit of the same archived 4K decode found 13,834 fully ready layer g
 
 With 10,126 modeled slots, repeating that 4K decode produced no misses and no provably complete layers. Filling 96 records made six complete layers eligible and removed 2,304 modeled host dependencies. Spending 2,256 records on eager fills in the cold control made 35 layers eligible and caused 462 evictions during decode. These are offline 4K cases. The separate 32K native repeat recorded no request-time expert transfers and still decoded at 26.93 tokens/s. Its cache counters do not identify complete layers.
 
-A private CPU control accepted only complete layers with all 256 records retired and protected each pinned slot from disjoint misses until its reader fence. The current device graph selects a route for the entire quantum. A mixed graph needs per-layer selection and independent status handling. Partial layers continue through the ordinary host route. Measure the actual 32K ready inventory before choosing a fill policy.
+A private CPU control accepted only complete layers with all 256 records retired and protected each pinned slot from disjoint misses until its reader fence. The current device graph selects a route for the entire quantum. A mixed graph needs per-layer selection and independent status handling. Partial layers continue through the ordinary host route. A live 32K inventory then sampled the actual owner after both terminal requests. Both inventories were quiescent and identical. They found 10,012 ready records, 228 missing logical records and 114 free physical slots. Every layer had at least one hole, so a complete-layer route would admit zero layers at that boundary without additional fills. The second request had 116,355 cache hits and zero transfers. Both requests matched all 128 archived IDs.
+
+The cheapest complete-layer sets follow directly from the measured hole counts. Ties use layer order. Record fills and the possible device layer visits are planning counts.
+
+| Layers completed | Additional records | Free slots left | Decode layer visits eligible over 127 steps |
+| ---: | ---: | ---: | ---: |
+| 15 | 30 | 84 | 1,905 |
+| 20 | 52 | 62 | 2,540 |
+| 27 | 92 | 22 | 3,429 |
+| 30 | 112 | 2 | 3,810 |
+
+The 20-layer option would read 92,225,536 bytes and leave 62 free slots without evicting a resident record on this fixture. The largest set leaves two free slots. Filling, pinning and device dispatch remain separate checks before timing a mixed graph.
 
 ### What changes for MTP
 
@@ -1031,6 +1042,8 @@ The untraced first proposals charged 609.604 and 482.589 ms to the host interval
 The activity columns measure the union of intervals in each category. CUDA API calls can overlap recorded GPU work. Both captures recorded the same kernel signatures and launch geometry, five copies and two memsets, with 201 API-to-activity correlations. The cold library-load calls covered 338.801 ms, and kernel-launch API calls covered 100.931 ms cold versus 1.123 ms warm. Cold attention and KV, hidden normalization, input projections, and MLP together occupied about 571 ms of the proposal. Similar recorded GPU activity in the two windows locates the measured delay primarily at first-use host and driver work. This single profiled trajectory provides attribution. A startup-inclusive gain from changing module loading remains to be measured. Keep MTP off by default.
 
 A second guarded capture reproduced the same coding trajectory with CPU sampling enabled. Direct CUDA call chains remained unavailable for all 41 library-load events. Same-thread samples inside 33 events included 302 stacks with the CUDA load function and 71 with upstream ATen BF16 GEMM and cuBLAS frames. Those upstream frames appeared in nine of twelve input-projection loads and two of sixteen attention loads. Many sampled stacks had partial unwinds. The input-projection samples connect some loads to the BF16 GEMM path. Direct attribution for the larger attention and hidden-normalization costs remains open.
+
+An independent trace replay isolated the interval from the CUDA coordinate-range launch through the BF16 causal-mask write. It lasted 112.037 ms cold and contained 85.358 ms of overlapping library-load API intervals by timestamp position. Eliminating the entire interval while holding the remaining work fixed would still leave 468.617 ms of the cold first-proposal gap. The trace establishes the positions of both library loads inside the interval. The draft also needs the first target token and transformed hidden states after target prefill commits. Preparing a prompt-only mask earlier cannot establish concurrent execution of the score-dependent masking step. Keep MTP off by default and park the mask-only cold-start candidate.
 
 
 | Paired process order | Absent / idle / live decode (tokens/s) | Absent / idle / live request (s) | Absent / idle / live first request after readiness (s) |
