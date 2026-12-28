@@ -911,7 +911,7 @@ The cheapest complete-layer sets follow directly from the measured hole counts. 
 | 27 | 92 | 22 | 3,429 |
 | 30 | 112 | 2 | 3,810 |
 
-The 20-layer option would read 92,225,536 bytes and leave 62 free slots without evicting a resident record on this fixture. The largest set leaves two free slots. Filling, pinning and device dispatch remain separate checks before timing a mixed graph.
+The 20-layer option would read 92,225,536 bytes and leave 62 free slots without evicting a resident record on this fixture. The largest set leaves two free slots. A private CPU gate used the live logical IDs with simulated physical slots, fills and reader markers. It reproduced the mixed node plan for one and 20 selected layers. Host route completions fell from 40 to 39 or 20 per singleton in the simulated plan. A host build of the checked route accepted 21 selected-layer descriptors and refused 147 malformed cases. A layer-one-only mask checked that status initialization must precede the first selected layer. Nine Rust controls checked completeness, slot ownership, wire layout, cancellation and retention through the covering reader marker. Live cache fill, publication and CUDA dispatch remain separate checks before timing a mixed graph.
 
 ### What changes for MTP
 
