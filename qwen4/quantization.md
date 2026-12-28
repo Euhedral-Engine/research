@@ -238,6 +238,8 @@ At 24 GiB and 32K with FP8 KV and a fixed 4,096-row prefill limit, a CPU replay 
 
 The rollback restored the original BF16 head, all 128 output IDs, 10,126 slots, and 10,012 request-time expert transfers. It made zero retries. The request-time gain held against both BF16 runs. Startup plus request was 2.283 s shorter than the initial BF16 run and 0.219 s longer than rollback. This comparison measures the combined head and residency change at the capacity boundary.
 
+A second boundary test at 25 GiB used a 128,000-token prompt, FP8 KV, and the same 4,096-row prefill limit. The real planner admitted 10,093 slots with BF16 and projected 10,240 with the authenticated INT8 head and margin retry. The BF16 device control matched all 64 archived output IDs, transferred 10,435 expert records during generation, and took 29.890 s for the request at 25.80 decode tokens/s. The candidate and fresh rollback remain open.
+
 ## The 20 GiB test case
 
 The 32K control was 2,536 records short. Each occupied 1,773,568 bytes. Keeping all other allocations unchanged requires recovering 4,497,768,448 bytes, or 4,289.41 MiB. The 40 × 256 records hold 32,212,254,720 routed weights. One effective bit per weight costs 3,840 MiB. The current bank occupies 17,320 MiB including alignment, or 4.5104 effective bits. With no other change the budget allows about 3.3934 bits.
