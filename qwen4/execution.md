@@ -794,6 +794,18 @@ These single-run measurements check the reviewed build across contexts. The long
 
 A replay of the hash-free 64K part timestamps found all 14 successor gathers published before predecessor retirement, with minimum headroom of 534.634 and 593.303 ms. The first gather still occupied 51.453 and 87.710 ms from admission to publication. Eliminating that interval entirely would save at most 0.76–1.29% of request time with other work fixed. Process CPU time rose from 37.790 to 41.013 core-seconds in the first order and from 39.740 to 41.094 in reverse. A two-part concurrency cap for prepared gathers has over 398 ms of modeled headroom when the observed issue gaps and part durations are held fixed. That replay excludes storage and scheduler feedback. A CPU transport replay preserved the original first wave and tested two against eight concurrent prepared parts on the next two archived address spans. It used the existing native burst refill, private warmed memory files, and CPU test loans. All arms preserved the ordered bytes and request counts, and the timed arms had zero Busy retries. The two-part arms used a median 131.197 ms more process CPU and 86.774 ms more wall time per span. Keep eight concurrent parts. This result covers the CPU transport fixture.
 
+A guarded 128K observer compared trace-off and trace-on processes at the reviewed read-lookahead revision. Both reproduced all 64 archived IDs, FP8 KV, full expert residency, and the same prefill partition. Request time was 12.121 s with tracing off and 12.135 s with tracing on. In the traced request, host timestamps recorded the start of each read part, transport submission return, the last callback, and publication.
+
+| Prefill start | Rows | Read path | Last part publication relative to admission (ms) |
+| ---: | ---: | --- | ---: |
+| 0 | 7,936 | Ordinary | +99.047 |
+| 7,936 | 7,936 | Prepared | −593.606 |
+| 15,872 | 7,936 | Prepared | −608.073 |
+| 119,040 | 7,936 | Prepared | −635.106 |
+| 126,976 | 1,024 | Ordinary | +16.137 |
+
+At the first span and tail, the earliest and latest part setup times were about 10 ms apart. The last-publishing part spent 86.361 ms from its first accepted submission return to its last on the first span, and 5.512 ms on the tail. The ordinary tail issued 16,384 logical reads. Its exposed publication interval was 0.13% of request time. This comparison covers one process order and five selected spans. The timestamps describe host submission and publication. The first ordinary gather is the larger remaining exposed read interval in this request.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.
