@@ -896,6 +896,12 @@ With 7,704 slots, rank experts by frequency separately in each layer over the fi
 
 Ranking on just 64 steps gave zero fully covered tokens in the remaining 320 at every tested width. Avoid a strategy that restarts the whole token on any miss. Test fallback within a layer, protect slots from eviction until the device finishes reading them and measure remaining host work. The replay gives no speed or quality measurement.
 
+A separate audit of the same archived 4K decode found 13,834 fully ready layer groups out of 15,360. The ledger recovered the identities of 6,914 of 7,704 initial slots. The remaining slot identities and the initial eviction queue state were unavailable. A CPU replay using the current S3-FIFO implementation modeled these slots as evictable placeholders. Its 7,704-slot cold arm produced 1,862 misses versus 2,002 in the archive.
+
+With 10,126 modeled slots, repeating that 4K decode produced no misses and no provably complete layers. Filling 96 records made six complete layers eligible and removed 2,304 modeled host dependencies. Spending 2,256 records on eager fills in the cold control made 35 layers eligible and caused 462 evictions during decode. These are offline 4K cases. The separate 32K native repeat recorded no request-time expert transfers and still decoded at 26.93 tokens/s. Its cache counters do not identify complete layers.
+
+A private CPU control accepted only complete layers with all 256 records retired and protected each pinned slot from disjoint misses until its reader fence. The current device graph selects a route for the entire quantum. A mixed graph needs per-layer selection and independent status handling. Partial layers continue through the ordinary host route. Measure the actual 32K ready inventory before choosing a fill policy.
+
 ### What changes for MTP
 
 With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.

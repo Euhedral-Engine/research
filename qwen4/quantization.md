@@ -437,7 +437,19 @@ Both fresh-process timing orders used the same private serving build, a 32,612-t
 
 Compact shortened the request by 61.2% and 61.4%. Startup through cleanup took 5.858 and 4.566 s longer. These comparisons measure the combined effect of full compact residency and a wider automatic prefill at the same cap. The startup-inclusive compact deficit was 8.228–9.566 s at the first output and 4.585–5.857 s at output 128. Native produced 34 driver-cache files and compact produced 36. Each arm reproduced its own cache contents across process orders, with 33 byte-identical files shared between the arms. The final cache files cannot determine when compilation ran or how much it contributed to readiness.
 
-The first native process in the two-request comparison kept its expert cache warm between full prefills. Both 32K requests matched all 128 archived outputs and reported zero reused prompt tokens. The second request fell from 13.156 to 10.550 s. It produced 116,355 expert-cache hits with zero misses, transfers, or evictions. Decode ran at 26.85 and 26.93 tokens/s. The native build still used the host-planned route. This control shows the low decode rate can persist without request-time expert movement. The remaining two-request arms and a startup phase comparison are pending. Keep native where the full bank fits.
+The first native process in the two-request comparison kept its expert cache warm between full prefills. Both 32K requests matched all 128 archived outputs and reported zero reused prompt tokens. The second request fell from 13.156 to 10.550 s. It produced 116,355 expert-cache hits with zero misses, transfers, or evictions. Decode ran at 26.85 and 26.93 tokens/s. The native build still used the host-planned route. This control shows the low decode rate can persist without request-time expert movement. In the same process order, compact requests took 5.174 and 5.158 s. Both matched all 128 archived outputs with zero prompt reuse or expert transfers. The first request finished at 53.319 s from launch versus 49.811 s native. By the end of the second request, compact was ahead by 1.885 s. Startup through cleanup was 60.485 s native and 58.590 s compact. The reverse process order remains open.
+
+A separate instrumented single-request pair measured startup with one monotonic clock, the same private engine build for both arms, and empty per-process CUDA caches. Both matched all 128 outputs at the same 24 GiB cap.
+
+| Startup phase | Native (s) | Compact (s) |
+| --- | ---: | ---: |
+| Core construction | 29.167 | 29.218 |
+| Compact publication through confirmed owner handoff | — | 21.335 |
+| Fixed allocation through confirmed upload | 5.049 | 2.410 |
+| Fixed upload retirement through runtime readiness | 2.996 | 2.713 |
+| Total runtime readiness | 37.250 | 55.724 |
+
+The remaining readiness time covers planning and handoffs. Compact publication includes physical allocation, file reads and certificate checks, device copies, callbacks, directory checks, and bank module binding. Publication accounted for the 18.474 s readiness increase. The remaining phases were 2.861 s faster in aggregate. Overlapping fixed allocation and upload could hide at most 2.410 s at these observed phase lengths. Startup through cleanup took 50.748 s native and 61.052 s compact in this order. Prioritize a measured publication-stage comparison. Keep native where the full bank fits.
 
 ### Fixed-record format checks
 
