@@ -821,7 +821,7 @@ Both trace-off orders reproduced the archived IDs and exact quanta. Measured dev
 | Ordinary | 504.015 → 432.822 | 1.443 → 1.369 | 5.10% | 135.25 → 135.60 |
 | Pinned | 451.997 → 424.340 | 1.399 → 1.358 | 2.94% | 134.16 → 136.09 |
 
-Keep direct-to-pinned reads for the tested candidate. The timing evidence covers the 3,964-row request. The 2,049-row instrumented endpoint matched all 64 outputs from its ordinary control, all eight ordered checksums, and 4,098 logical reads per part across eight 1 MiB loans. Device placement matched, and pinned dispatches changed from zero to eight. The 4,096-row endpoint and an audit through the product owner’s eligibility policy remain open.
+Keep direct-to-pinned reads for the tested candidate. The timing evidence covers the 3,964-row request. Instrumented checks at 2,049 and 4,096 rows matched all 64 outputs from each ordinary control and all eight ordered payload checksums. Both endpoints used eight 1 MiB loans and kept device placement fixed. Each part completed 4,098 or 8,192 logical reads, respectively. Pinned dispatches changed from zero to eight. The audit through the product owner’s eligibility policy remains open.
 
 ### Precomputed GDN inverse norms
 
