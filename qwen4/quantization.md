@@ -283,6 +283,17 @@ The dense quantizer encoded gate and up independently for layer-zero experts 116
 
 All rows come from one conversation. Expert 93's evaluation position precedes calibration, which uses the same prefix. These are weight-only projections with fixed captured inputs and a native down control. The encoder time measures offline conversion. Routed native execution, device admission and independent quality remain open.
 
+A later guarded SM120 run exercised the full eight-way packets from the city-tool prompt at position 17 and multilingual prose at position 30. For each policy, raw BF16 expert outputs matched independent launches and the weighted BF16 combine matched in the captured route order. Both prompts used six untouched native records. The packet charge was 14,188,544 bytes with all native, 13,680,640 with two W56 records, and 13,811,712 with either single W64 upgrade.
+
+| Prompt and residency | Native median µs | Both W56 | W64 on expert 116 | W64 on expert 93 |
+|---|---:|---:|---:|---:|
+| City-tool, hot | 117.99 | 118.85 | 118.97 | 118.98 |
+| City-tool, rotating | 136.98 | 136.46 | 136.91 | 136.93 |
+| Multilingual prose, hot | 118.83 | 119.29 | 119.45 | 119.58 |
+| Multilingual prose, rotating | 138.17 | 137.44 | 137.09 | 137.49 |
+
+The mixed medians were within 1% of native. For the two changed experts, pooled route-weighted relative L2 against official BF16 was 12.873% for native, 10.674% for both W56, 10.579% for the expert 116 W64 upgrade, and 10.662% for the expert 93 upgrade. Multilingual prose favored upgrading expert 93. The serving path keeps native experts while full-bank planner admission and broader quality remain open.
+
 ### What the trace says about mixed dispatch
 
 Rank experts independently within each layer on the first 192 decode steps by count, breaking ties by numeric ID. Freeze the ranking, then score the last 192 steps. Each half comes from the same conversation. An assignment pays a second format path when both formats appear in a layer-step.
