@@ -297,7 +297,7 @@ On the packed DP4A build `90d18344`, both controls set `kernels.graphs.captures-
 | Eager | 0.481 → 0.457 | 130.18 → 133.02 | 1.457 → 1.411 | +2.19% | +3.22% | +2.81% |
 | Replay | 0.434 → 0.433 | 129.51 → 132.46 | 1.415 → 1.392 | +2.28% | +1.64% | +0.94% |
 
-Replay merged as an opt-in feature. The measured 30-key working set fit without eviction, so keep LRU until a workload exceeds the available entries. The default setting of zero skips recording and its host allocation. The [combined build](execution.md#packaged-bf16-decode) verifies the graph contents with specialized BF16 kernels. A matched timing comparison with both changes enabled remains open.
+Replay merged as an opt-in feature. The resident GDN cache is private to a device stepper. Its only key is the admitted layer index, and capacity equals the admitted layer count. Changing token position, routing different experts, or opening another stepper cannot add a new key to that cache. LRU and LFU only become a meaningful comparison if a future design records multiple variants per layer or shares the cache between steppers. The default setting of zero skips recording and its host allocation. The [combined build](execution.md#packaged-bf16-decode) verifies the graph contents with specialized BF16 kernels. A matched timing comparison with both changes enabled remains open.
 
 ### Single row BF16 projections
 
@@ -599,7 +599,7 @@ The two slower runs had different timing patterns. The packaged run lagged throu
 
 The four packaged receipts use the same prompt and output IDs, the same prefill partitions, and zero measured expert transfers. The admission-to-retirement time rose across all four windows in the uncanceled package. The larger post-cancellation slowdown began in the third window, where mean admission-to-retirement rose to 10.219 ms from 8.570 ms in the earlier package. The gap between quanta stayed in the tens of microseconds. The added time was within individual quanta in both cases. No sampled hardware thermal slowdown flag was active. The two-second GPU samples cannot resolve timing changes inside a decode window.
 
-The optional resident GDN graph cache holds one stable key per eligible layer and its capacity equals that layer count. The compared eager 32K runs had replay disabled. An LRU versus LFU test needs a workload with graph eviction pressure.
+The compared eager 32K runs had replay disabled. The optional resident GDN cache has one slot per eligible layer, so the current key layout cannot create capacity evictions.
 
 A same-binary 32K screen also compared the promoted opt-in GDN replay in fresh and natural-prelude scenarios. Both pairs matched the output IDs and full-bank placement, with FP8 KV and zero expert transfers. The enabled arms verified admission of 30 graph-eligible GDN layers.
 
