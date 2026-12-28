@@ -541,6 +541,8 @@ A separate replay grew only the exact one-span policy used in the live candidate
 
 The 4,096-row quota is the smallest that passed the additional-read screen at both 64K and 128K. Its scratch variant still needs actual placement, payload and request timing checks.
 
+A count replay checked a packed negative filter before the exact sorted lookup. At 1,024 rows per part, a 32 KiB filter with two bit probes skipped 91.40% of all later-span lookups at 64K and 93.06% at 128K. At 4,096 rows per part the same filter skipped 82.23% and 85.39%. One probe at the same size skipped 76.94% and 79.83% at the larger quota. All real hits survived in every arm, including at 4,096 rows per part. False positives still need exact key comparison. Measure filter construction and the complete probe before crediting any time savings.
+
 ### Resident prefill results
 
 The packaged build at `f5c36b62` includes the startup cache and parallel n-gram reads for fully resident prefill of at least 512 rows. Revision `6cfb298d` adds paired expert tiles and has the same tree as `8bc59777`. The combined package at `01ffc174` adds explicit prefill placement and signed integer decode. The combined revision merged into integration at `f25c4765` with an identical source tree. All three used automatic sizing with all 10,240 expert slots, FP8 KV and 7,936-row capacity. Each run matched archived greedy IDs with zero expert transfers during the request. Startup is excluded.

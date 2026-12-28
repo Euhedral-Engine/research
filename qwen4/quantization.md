@@ -161,6 +161,17 @@ A native tap captured the attention values just before the gate for the same 33 
 
 INT8 had lower relative L2 in every arm. E4M3FN had lower maximum absolute error with both projections changed. The isolated O accounted for most of the observed aggregate error. This CPU replay keeps the native attention core, query, keys, values, and history fixed.
 
+A separate CPU replay propagated each Q, K and V weight change through BF16 head normalization, partial RoPE, group-16 FP8 KV and causal attention. It used the same 33 prefill rows and forced continuation, with the original gate and BF16 O projection. With captured native Q/K/V, pre-gate relative L2 against the native capture was 0.00444% on prefill and 0.00362% on the forced row. Replacing the appropriate Q, K or V inputs with recomputed BF16 projections kept all pre-gate controls within 0.070%.
+
+| Changed projections | Prefill E4M3FN output L2 | Prefill INT8 | Forced E4M3FN | Forced INT8 |
+|---|---:|---:|---:|---:|
+| Query | 0.708% | 0.457% | 0.607% | 0.528% |
+| Key | 1.406% | 1.180% | 1.416% | 1.030% |
+| Value | 2.719% | 2.504% | 2.676% | 2.834% |
+| Query, key and value | 3.132% | 2.768% | 3.226% | 3.035% |
+
+Each result compares its own BF16 projection replay. Value changes had the largest effect on this output. INT8 reduced prefill error for every tested group. The forced value row favored E4M3FN. This is one short attention capture with one split and every causal key visible. Selected attention and broader retrieval quality remain open.
+
 A native O-only operator compared the promoted BF16 projection, W8A16 with full weight reconstruction, and W8A8 with activation packing and output scales included. The integer codes, accumulators and BF16 results matched their checkpoints. The wide sizes repeated the 33 prefill rows for timing.
 
 | Rows | BF16 median µs | W8A16 median µs | W8A8 median µs |
