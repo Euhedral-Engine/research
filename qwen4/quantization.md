@@ -318,7 +318,9 @@ Compact reduced request latency by 37.89% and 46.23%. Startup through cleanup to
 | Compact first | 61.223 | 19.544 | 18.517 | 99.288 |
 | Native second | 40.404 | 31.850 | 32.561 | 104.819 |
 
-Compact reduced request time in both orders. Launch through second completion changed by +0.499 and −5.530 s, so two requests did not consistently repay startup on this fixture. The compact capacity path still needs a product loader and normal serving admission.
+Compact reduced request time in both orders. Launch through second completion changed by +0.499 and −5.530 s, so two requests did not consistently repay startup on this fixture.
+
+A private startup adapter then opened the source-bound compact bank, checked all 10,240 bodies, and published them in 1,280 batches with 1,289 confirmed markers including directory and sample operations. It bound the reader to the opened source and compact file and requires externally supplied source and compact-header hashes. At the 24 GiB planner cap it admitted zero native slots, completed the 128,000 + 64 request with all archived same-head INT8 IDs, and made zero expert transfers or evictions. Startup took 60.188 s, the request 20.000 s, and decode ran at 65.77 tokens/s. The guarded process ended cleanly in 80.506 s with at least 7,725 MiB free. This single compact run verifies the reader in the private runtime. A product loader and normal serving admission remain open.
 
 A CUDA witness rebuilt two real records byte for byte and matched the native projection outputs. Cache-hot expert compute took 10.60–10.62 µs using native records and 17.68 µs including compact reconstruction. Reconstruction alone took 7.17–7.18 µs, including 1,576,960 bytes of device copies and 196,608 newly decoded scale bytes. The scale decoder alone took 3.84–3.86 µs. The 1,773,568-byte rebuild buffer and four-byte status are for one active record. This is a two-record operator screen.
 
