@@ -238,7 +238,14 @@ At 24 GiB and 32K with FP8 KV and a fixed 4,096-row prefill limit, a CPU replay 
 
 The rollback restored the original BF16 head, all 128 output IDs, 10,126 slots, and 10,012 request-time expert transfers. It made zero retries. The request-time gain held against both BF16 runs. Startup plus request was 2.283 s shorter than the initial BF16 run and 0.219 s longer than rollback. This comparison measures the combined head and residency change at the capacity boundary.
 
-A second boundary test at 25 GiB used a 128,000-token prompt, FP8 KV, and the same 4,096-row prefill limit. The real planner admitted 10,093 slots with BF16 and projected 10,240 with the authenticated INT8 head and margin retry. The BF16 device control matched all 64 archived output IDs, transferred 10,435 expert records during generation, and took 29.890 s for the request at 25.80 decode tokens/s. The candidate and fresh rollback remain open.
+A second boundary test at 25 GiB used a 128,000-token prompt, FP8 KV, and the same 4,096-row prefill limit. BF16 admitted 10,093 slots and transferred 10,435 expert records during generation. The authenticated INT8 head and margin retry admitted all 10,240 slots, loaded them during startup, and transferred zero experts during the request. Both arms matched all 64 archived output IDs. The candidate authenticated 32 KiB across four retries, including the scored prefill boundary and the previously divergent output 59.
+
+| 25 GiB / 128K | Startup (s) | Request (s) | Startup plus request (s) | Decode (tokens/s) |
+| --- | ---: | ---: | ---: | ---: |
+| BF16 partial bank | 37.497 | 29.890 | 67.387 | 25.80 |
+| INT8 and margin retry, full bank | 41.767 | 16.444 | 58.211 | 114.35 |
+
+This process order again measures both changes together. The fresh BF16 rollback remains open.
 
 ## The 20 GiB test case
 
