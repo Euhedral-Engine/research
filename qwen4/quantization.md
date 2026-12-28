@@ -296,14 +296,16 @@ A separate private Flash run completed the 128,000 + 64 request at the 24 GiB ca
 | Compact | 24 | 19.005 | 19.547 | 116.19 | 76.065 |
 | Native rollback | 26 | 15.715 | 16.906 | 52.92 | 62.010 |
 
-The earlier full-resident native run measured 116.68 decode tokens/s on the same input geometry. The single-order rollback timing therefore leaves decode attribution open. Compact residency crossed the measured 24 GiB boundary and prefill took 3.290 s longer than in the same-binary native control. Keep native where it fits. A separate same-binary pair compared both layouts at the 24 GiB cap. Each fresh process ran the same 128,000 + 64 request with the same FP8 KV, INT8 head and 4,096-row workspace. Both matched all 64 archived INT8 IDs and returned tracked allocations to baseline. Native had 9,774 slots and executed 16,024 transfers totaling 28,419,653,632 bytes, with 6,250 evictions. Compact kept all 10,240 records resident and performed no expert transfers.
+The earlier full-resident native run measured 116.68 decode tokens/s on the same input geometry. The single-order rollback timing therefore leaves decode attribution open. Compact residency crossed the measured 24 GiB boundary and prefill took 3.290 s longer than in the same-binary native control. Keep native where it fits. Two orders of a same-binary comparison tested both layouts at the 24 GiB cap. Each fresh process ran the same 128,000 + 64 request with FP8 KV, the INT8 head and a 4,096-row workspace. All four runs matched all 64 archived INT8 IDs and returned tracked allocations to baseline. Native had 9,774 slots and executed 16,024 and 16,005 transfers, totaling 28,419,653,632 and 28,385,955,840 bytes. It retired 6,250 and 6,231 evictions. Compact kept all 10,240 records resident with zero transfers and evictions.
 
-| First process order | Startup (s) | Time to first token (s) | Request (s) | Decode (tokens/s) | Startup and cleanup guard (s) |
+| Process order and arm | Startup (s) | Time to first token (s) | Request (s) | Decode (tokens/s) | Startup and cleanup guard (s) |
 |---|---:|---:|---:|---:|---:|
-| Native fallback | 40.854 | 29.036 | 31.645 | 24.15 | 72.802 |
-| Compact | 63.411 | 19.022 | 19.655 | 99.59 | 83.374 |
+| Native first | 40.854 | 29.036 | 31.645 | 24.15 | 72.802 |
+| Compact second | 63.411 | 19.022 | 19.655 | 99.59 | 83.374 |
+| Compact first | 68.229 | 19.164 | 19.713 | 114.81 | 88.244 |
+| Native second | 38.580 | 33.315 | 36.664 | 18.81 | 75.689 |
 
-Compact reduced request time by 37.89% in this order. The startup and cleanup guard was 10.572 s longer, so this first process comparison has different outcomes for request latency and time from launch. Both layouts used fresh processes and retained the ordinary operating system page cache. The reverse order remains open.
+Compact reduced request latency by 37.89% and 46.23%. Startup through cleanup took 10.572 and 12.555 s longer for the compact process. All runs retained the ordinary operating system page cache. A same-runtime repeat is needed to measure whether compact startup amortizes once native fallback can reuse records across requests.
 
 A CUDA witness rebuilt two real records byte for byte and matched the native projection outputs. Cache-hot expert compute took 10.60–10.62 µs using native records and 17.68 µs including compact reconstruction. Reconstruction alone took 7.17–7.18 µs, including 1,576,960 bytes of device copies and 196,608 newly decoded scale bytes. The scale decoder alone took 3.84–3.86 µs. The 1,773,568-byte rebuild buffer and four-byte status are for one active record. This is a two-record operator screen.
 
