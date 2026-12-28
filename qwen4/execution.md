@@ -759,7 +759,14 @@ A subsequent private CPU witness reserved 58,492,848 bytes through startup, incl
 
 Both hash-free orders retained the exact continuation, placement and file-read count. All seven prepared spans had published their last part by graph admission in each enabled run. Summing admission-to-last-publication intervals over the eight spans gave 461.802→57.661 ms in the first order and 458.695→72.954 ms in reverse. These are host publication markers. Complete request time includes the other work and saved 202–232 ms. Keep the candidate on the research branch. Promotion requires request cancellation to reach accepted read refills, loan accounting to follow any outstanding I/O owner, and stale prepared results to be refused after successor admission.
 
-The hardened overlay adds those checks and waits for part settlement before a prepared graph can use the data. Its 113 focused CPU checks cover cancellation, late publication, a retained disk slot and teardown. The hardened 64K device audits reproduced all 128 output IDs, every archived payload digest, 689,987 reads and the same 16 and 32 MiB pinned high-water marks. Accepted file reads again overlapped the preceding graph at all seven handoffs. It reserved an extra 58,493,592 host bytes. Both audits drained and closed their accounts. Hash-free timing of the hardened source remains in progress.
+The hardened overlay adds those checks and waits for part settlement before a prepared graph can use the data. Its 113 focused CPU checks cover cancellation, late publication, a retained disk slot and teardown. The hardened 64K device audits reproduced all 128 output IDs, every archived payload digest, 689,987 reads and the same 16 and 32 MiB pinned high-water marks. Accepted file reads again overlapped the preceding graph at all seven handoffs. It reserved an extra 58,493,592 host bytes. Both audits drained and closed their accounts.
+
+| Hardened process order | Prefill off → on (s) | Complete request off → on (s) | Request throughput gain |
+|---|---:|---:|---:|
+| Off, then on | 5.883 → 5.705 | 6.966 → 6.789 | 2.60% |
+| On, then off | 5.881 → 5.735 | 6.974 → 6.808 | 2.45% |
+
+Both runs preserved the archived outputs, FP8 placement and read count. Median complete-request saving was 171.625 ms. The production-shaped patch has separate admission, handoff and teardown checks. Its validation uses the normal request path.
 
 ### Precomputed GDN inverse norms
 
