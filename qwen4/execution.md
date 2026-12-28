@@ -826,7 +826,7 @@ A guarded 128K observer compared trace-off and trace-on processes at the reviewe
 | 119,040 | 7,936 | Prepared | −635.106 |
 | 126,976 | 1,024 | Ordinary | +16.137 |
 
-At the first span and tail, the earliest and latest part setup times were about 10 ms apart. The last-publishing part spent 86.361 ms from its first accepted submission return to its last on the first span, and 5.512 ms on the tail. The ordinary tail issued 16,384 logical reads. Its exposed publication interval was 0.13% of request time. This comparison covers one process order and five selected spans. The timestamps describe host submission and publication. The first ordinary gather is the larger remaining exposed read interval in this request.
+At the first span and tail, the earliest and latest part setup times were about 10 ms apart. The last-publishing part spent 86.361 ms from its first accepted submission return to its last on the first span, and 5.512 ms on the tail. The ordinary tail issued 16,384 logical reads. Its exposed publication interval was 0.13% of request time. This comparison covers one process order and five selected spans. The timestamps describe host submission and publication. On the three prepared spans, host upload began 14.583–15.232 ms after admission, long after all eight gather parts had published. The upload joins those publications with the layer-zero predecessor. The trace leaves the predecessor completion time and host scheduling delay unmeasured. The first ordinary gather is the larger remaining exposed read interval in this request.
 
 #### Short first gather
 
