@@ -1041,4 +1041,11 @@ Four guarded timing runs disabled count collection and preserved the same archiv
 | Stock | 12.432 → 12.479 | 12.985 → 13.020 | +0.27% |
 | Local | 12.276 → 12.438 | 12.819 → 12.977 | +1.23% |
 
-The lower launch count did not improve 128K request time in either order. Keep the stock path at 128K. Both 64K serving audit arms matched the archived output and placement with zero measured expert movement. They observed 2,770 stock and 2,510 tile-local prefill launches. As at 128K, timing comparisons disable count collection.
+The lower launch count did not improve 128K request time in either order. Keep the stock path at 128K. Both 64K serving audit arms matched the archived output and placement with zero measured expert movement. They observed 2,770 stock and 2,510 tile-local prefill launches. Four separate 64K timing processes disabled count collection and matched all 128 archived output IDs, prefill and decode quanta, FP8 KV placement, and all 10,240 resident experts. Neither arm moved experts during the request.
+
+| First arm | Stock → local prefill (s) | Stock → local request (s) | Request time change | Stock → local decode (tokens/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Stock | 6.087 → 6.065 | 7.153 → 7.161 | +0.11% | 119.16 → 115.89 |
+| Local | 6.100 → 6.127 | 7.174 → 7.224 | +0.71% | 118.34 → 115.74 |
+
+Prefill time moved in opposite directions across the 64K orders. Full request time did not improve in either order, so keep stock at 64K.
