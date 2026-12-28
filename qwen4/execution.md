@@ -307,7 +307,14 @@ Both fresh 32K orders on the combined prefill stack used matching module images,
 | Eager, then replay | 113.69 / 125.16 | 4.305 / 4.214 | 4.462 / 4.296 |
 | Replay, then eager | 118.41 / 127.21 | 4.251 / 4.034 | 4.328 / 4.115 |
 
-Decode improved 10.09% and 7.43%. The improvement spans both halves of decode in both orders. Throughput including warmup improved 3.86% and 5.16%. The first fresh 64K order reused the same executable and the 63,362 + 128 fixture. Both arms had identical cache keys and all ten module files, a full expert bank with FP8 KV, and zero expert transfers. Eager and replay reached 115.47 and 125.75 decode tokens/s. Requests took 7.261 and 7.172 s, and warmup plus request took 7.337 and 7.253 s. Replay captured 30 graphs and used them 3,810 times. The absolute include path accounts for the different cache keys from the 32K runs. Independent file checks confirmed all ten ELF payloads match the 32K images. Keep the opt-in available while completing the reverse 64K order and the matched 128K checks.
+Decode improved 10.09% and 7.43%. The improvement spans both halves of decode in both orders. Throughput including warmup improved 3.86% and 5.16%. Both fresh 64K orders reused the same executable and the 63,362 + 128 fixture. Within each pair, the arms had identical cache keys and module files, a full expert bank with FP8 KV, and zero expert transfers. Replay captured 30 graphs and used them 3,810 times per measured request. The absolute include path accounts for different cache keys from the 32K runs. Independent file checks confirmed all ten ELF payloads match the 32K images.
+
+| Fresh process order | Eager / replay decode (tokens/s) | Eager / replay request (s) | Eager / replay warmup and request (s) |
+|---|---:|---:|---:|
+| Eager, then replay | 115.47 / 125.75 | 7.261 / 7.172 | 7.337 / 7.253 |
+| Replay, then eager | 115.35 / 127.40 | 7.139 / 6.950 | 7.219 / 7.115 |
+
+Decode improved 8.90% and 10.44%, and throughput including warmup improved 1.17% and 1.46%. The reverse replay arm spent 165.748 ms in warmup, versus 80.455 ms eager. Keep the opt-in available while completing the matched 128K checks.
 
 ### Single row BF16 projections
 
@@ -722,7 +729,9 @@ The two fresh arms spent 46.736 and 77.757 ms on the suffix. The corresponding r
 
 ### One-span n-gram read lookahead
 
-The current Flash owner admits each prefill quantum after predecessor retirement. The n-gram ID calculation and file gather run inside the admitted graph. For a mapped-file prefill, a request already owns the next immutable prompt span and the two preceding token IDs. Those inputs determine the next gather without reading or changing device sequence state. The CPU proof prepares one following span after current gather publication. Each part can retire independently, and the actual next quantum can consume the complete loans only after the predecessor commits and the request, partition, and prior-token context match. Cancellation and a failed predecessor drain accepted work without publishing an eligible gather. The proof used the current pure n-gram calculation and distinct planner with synthetic completion. Native pinned I/O and the serving graph are the next checks.
+The current Flash owner admits each prefill quantum after predecessor retirement. The n-gram ID calculation and file gather run inside the admitted graph. For a mapped-file prefill, a request already owns the next immutable prompt span and the two preceding token IDs. Those inputs determine the next gather without reading or changing device sequence state. The CPU proof prepares one following span after current gather publication. Each part can retire independently, and the actual next quantum can consume the complete loans only after the predecessor commits and the request, partition, and prior-token context match. Cancellation and a failed predecessor drain accepted work without publishing an eligible gather. The proof used the current pure n-gram calculation and distinct planner with synthetic completion. The actual owner advance and retirement hooks passed 28 CPU tests, including refusal of a late preparation from the previous request. The live graph still needs a gate for partial readiness to prevent duplicate reads.
+
+A separate file-backed shadow ran the landed FileShard and 32/16 burst path on two 384-output slices from adjacent spans of the accepted 64K archive. The next slice required 368 reads. With an external 4 ms retirement gate and retention off, both early arms had all 49,152 ordered bytes ready before the gate. The two later-starting arms waited 5.311 and 2.146 ms after the gate. The first trial also started before either early arm warmed the sample. All output bytes matched independent positional reads. This is a CPU Vec-loan witness with an imposed retirement schedule. Real pinned loans and the serving graph are the next checks.
 
 Across six accepted 64K burst traces, clipping each later gather's measured publication window by its predecessor's whole-quantum wall time bounds the potential overlap at 264.851–515.624 ms, or 3.77–6.98% of request wall. The measurements lack a timestamp for the remainder of the predecessor after its own gather published. The available 128K trace gives only a whole-quantum envelope. A device gain requires measuring these windows on the same binary.
 
