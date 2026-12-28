@@ -843,6 +843,12 @@ Both trace-off orders reproduced the archived IDs and exact quanta. Measured dev
 
 Keep direct-to-pinned reads for the tested candidate. The timing evidence covers the 3,964-row request. Instrumented checks at 2,049 and 4,096 rows matched all 64 outputs from each ordinary control and all eight ordered payload checksums. Both endpoints used eight 1 MiB loans and kept device placement fixed. Each part completed 4,098 or 8,192 logical reads, respectively. Pinned dispatches changed from zero to eight. A separate 4,096-row audit used the actual owner’s eligibility policy with no dispatch override. The candidate completed eight owned parts, and the parent completed eight ordinary parts. All 64 output IDs, ordered payload checksums, and device placement matched. A fresh parent rollback restored all eight ordinary reads and again matched every output, payload checksum, and device allocation. All three processes retired cleanly.
 
+#### Remaining n-gram read exposure
+
+In the private 4K pinned audit, 48.205 ms elapsed from admission to publication. Deleting the entire interval would save at most 3.52% of that request. The last part to publish spent 44.837 ms from its first to last accepted submission return. Worker entry to the first return took at most 0.060 ms, and publication to upload took 0.096 ms. The timing leaves little evidence for another setup-only optimization.
+
+Two older full-bank 32K CUDA traces measured 43.520–66.908 ms across the first and tail spans between the preceding layer-zero kernel and the first PLE upload. Those intervals represented 0.94–1.38% of their requests. Each interior span exposed under 8 µs at that boundary. At 128K on the reviewed read-lookahead head, first and tail admission-to-publication intervals together accounted for at most 0.95% of request time. All three sampled prepared successors published at least 593 ms before admission. Historical 32K decode spent 2.401 ms of a 4.742 s request waiting for late n-gram callbacks. The traces use different revisions and boundaries. Retain the existing read paths pending evidence of a larger exposed interval.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.

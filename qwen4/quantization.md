@@ -401,6 +401,8 @@ The timed compact consumer handles 4,096-row chunks, an optional 1,024-row tail,
 
 In that process order, request time was 7.772 s native and 1.682 s compact. Startup through cleanup was 46.903 s native and 63.611 s compact. This single order qualifies the ordinary wide prompt and describes its timing. A further private CPU control routed the one- and sixteen-row prompt buckets through the existing compact prefill graph. It preserved the prompt partition and kept scored singleton decode on its separate static path. The guarded device pair matched native and compact output IDs and all eight full BF16 score-row hashes for 4,096+8, 4,096+1, and two one-token prompts separated by reset. Each process used the normal Flash owner with host greedy selection and BF16 head. The compact arm published the full bank, completed 240 prefill and 160 decode layer dispatches, and moved zero experts during the requests. Native moved 9,424 records. Both retired cleanly. Prompt arithmetic outside these sampled shapes and publication before product readiness remain open.
 
+A separate CPU read screen used 31 physically ordered, eight-record batches from both pools, totaling 419,311,616 bytes per pass. One positioned vector call per batch replaced eight single-record calls while preserving the same CRC and SHA checks. Warm buffered reads performed no physical storage reads and saved an estimated 0.133 s when scaled to the complete bank. In a separate direct-I/O comparison with equal measured physical bytes, the whole-bank estimate was 2.566 s faster. The cold buffered control found too few fully nonresident ranges and stopped without evicting shared pages. Keep the buffered reader. A timed direct-I/O comparison against the actual cold buffered path remains open.
+
 A private CPU planner used the existing workspace-growth arithmetic after charging full compact residency, with zero native slots. It admitted 6,656 prefill rows at 25 GiB and 128K, leaving 28,221,632 device bytes, and 6,912 rows at 24 GiB and 32K, leaving 29,778,112 bytes. Both plans charge 37,126,144 additional pinned bytes for staging and workspace. The CPU checks covered all 32 page boundaries, explicit widths, and a one-byte-short budget. A private executable applies the compact charge before workspace growth and passed CPU launch validation for the explicit and automatic widths. On-device comparisons matched each automatic width to the same explicit partition on the long prompt and on 4,096+8 and repeated singleton controls.
 
 | Device cap and context | Long prompt rows | Automatic and explicit rows per chunk | Sampled peak VRAM (MiB) | Minimum free VRAM (MiB) |
@@ -424,14 +426,16 @@ A follow-up live run carried the confirmed compact owner and its reservation thr
 
 The integrated live run served four requests at 24 GiB and 32K with the BF16 head, FP8 KV, and automatic 6,912-row prefill. The 32,612-token prompt took four 6,912-row chunks and a 4,964-row tail. The 4,104-token control used 4,096 and eight rows, and two one-token requests exercised reset. Each request matched both archived output IDs and both full BF16 score-row hashes. The run recorded 360 compact prefill layer submissions, 7,615 compact waves, 160 compact singleton submissions, and zero native fetch attempts or request-time expert transfers. It confirmed the final reader and returned tracked device bytes to baseline. The score-capture process stayed within 60.730 s, with 43.22 °C peak and 7,798 MiB minimum free.
 
-The first fresh-process timing pair used the same private serving build, a 32,612-token prompt, and 128 archived outputs. Both arms matched every output ID and retired all tracked device allocations. Native used 10,126 expert slots and 4,096 automatic prefill rows. Compact used no native slots and 6,912 automatic rows.
+Both fresh-process timing orders used the same private serving build, a 32,612-token prompt, and 128 archived outputs. Every arm matched all output IDs and retired its tracked device allocations. Native used 10,126 expert slots and 4,096 automatic prefill rows. Compact used no native slots and 6,912 automatic rows.
 
-| 24 GiB / 32K, native first | Readiness (s) | Time to first token (s) | Request (s) | Decode (tokens/s) | Startup through cleanup (s) | Request expert transfers |
+| 24 GiB / 32K, process order and arm | Readiness (s) | Time to first token (s) | Request (s) | Decode (tokens/s) | Startup through cleanup (s) | Request expert transfers |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Native partial bank | 37.712 | 8.543 | 13.392 | 26.19 | 51.225 | 10,012 |
-| Compact full bank | 51.766 | 4.054 | 5.195 | 111.36 | 57.083 | 0 |
+| Native first | 37.712 | 8.543 | 13.392 | 26.19 | 51.225 | 10,012 |
+| Compact second | 51.766 | 4.054 | 5.195 | 111.36 | 57.083 | 0 |
+| Compact first | 52.156 | 3.965 | 5.120 | 110.00 | 57.389 | 0 |
+| Native second | 39.438 | 8.455 | 13.253 | 26.47 | 52.823 | 10,012 |
 
-Compact shortened the request by 61.2%. Startup through cleanup took 5.858 s longer. This pair measures the combined effect of full compact residency and a wider automatic prefill at the same cap. The reverse order remains open.
+Compact shortened the request by 61.2% and 61.4%. Startup through cleanup took 5.858 and 4.566 s longer. These comparisons measure the combined effect of full compact residency and a wider automatic prefill at the same cap. The two-request comparison at this cap remains open. Keep native where the full bank fits.
 
 ### Fixed-record format checks
 
