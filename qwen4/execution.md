@@ -766,7 +766,16 @@ The hardened overlay adds those checks and waits for part settlement before a pr
 | Off, then on | 5.883 → 5.705 | 6.966 → 6.789 | 2.60% |
 | On, then off | 5.881 → 5.735 | 6.974 → 6.808 | 2.45% |
 
-Both runs preserved the archived outputs, FP8 placement and read count. Median complete-request saving was 171.625 ms. The production-shaped patch has separate admission, handoff and teardown checks. Its validation uses the normal request path.
+Both runs preserved the archived outputs, FP8 placement and read count. Median complete-request saving was 171.625 ms. The product patch shares startup and graph capability checks, so an older native library or an exhausted host budget keeps the ordinary gather. Its 119 focused CPU checks covered handoff, cancellation, admission and teardown. The reviewed build used the normal request path and reproduced every archived continuation with FP8 KV, 7,936-row automatic chunks, all 10,240 experts and zero transfers.
+
+| README context | Time to first token (s) | Request (s) | Decode (tokens/s) |
+|---|---:|---:|---:|
+| 4K | 0.437 | 1.386 | 133.76 |
+| 32K | 2.988 | 4.070 | 117.34 |
+| 64K | 5.711 | 6.808 | 115.79 |
+| 128K | 11.506 | 12.048 | 116.03 |
+
+These single-run measurements check the reviewed build across contexts. The longest startup-inclusive guard was 54.101 s, and all four runs returned tracked device memory to baseline.
 
 ### Precomputed GDN inverse norms
 

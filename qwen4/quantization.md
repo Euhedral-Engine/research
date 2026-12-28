@@ -296,7 +296,14 @@ A separate private Flash run completed the 128,000 + 64 request at the 24 GiB ca
 | Compact | 24 | 19.005 | 19.547 | 116.19 | 76.065 |
 | Native rollback | 26 | 15.715 | 16.906 | 52.92 | 62.010 |
 
-The earlier full-resident native run measured 116.68 decode tokens/s on the same input geometry. The single-order rollback timing therefore leaves decode attribution open. Compact residency crossed the measured 24 GiB boundary and prefill took 3.290 s longer than in the same-binary native control. Keep native where it fits. An integrated cap-matched comparison across run orders remains open.
+The earlier full-resident native run measured 116.68 decode tokens/s on the same input geometry. The single-order rollback timing therefore leaves decode attribution open. Compact residency crossed the measured 24 GiB boundary and prefill took 3.290 s longer than in the same-binary native control. Keep native where it fits. A separate same-binary pair compared both layouts at the 24 GiB cap. Each fresh process ran the same 128,000 + 64 request with the same FP8 KV, INT8 head and 4,096-row workspace. Both matched all 64 archived INT8 IDs and returned tracked allocations to baseline. Native had 9,774 slots and executed 16,024 transfers totaling 28,419,653,632 bytes, with 6,250 evictions. Compact kept all 10,240 records resident and performed no expert transfers.
+
+| First process order | Startup (s) | Time to first token (s) | Request (s) | Decode (tokens/s) | Startup and cleanup guard (s) |
+|---|---:|---:|---:|---:|---:|
+| Native fallback | 40.854 | 29.036 | 31.645 | 24.15 | 72.802 |
+| Compact | 63.411 | 19.022 | 19.655 | 99.59 | 83.374 |
+
+Compact reduced request time by 37.89% in this order. The startup and cleanup guard was 10.572 s longer, so this first process comparison has different outcomes for request latency and time from launch. Both layouts used fresh processes and retained the ordinary operating system page cache. The reverse order remains open.
 
 A CUDA witness rebuilt two real records byte for byte and matched the native projection outputs. Cache-hot expert compute took 10.60–10.62 µs using native records and 17.68 µs including compact reconstruction. Reconstruction alone took 7.17–7.18 µs, including 1,576,960 bytes of device copies and 196,608 newly decoded scale bytes. The scale decoder alone took 3.84–3.86 µs. The 1,773,568-byte rebuild buffer and four-byte status are for one active record. This is a two-record operator screen.
 
