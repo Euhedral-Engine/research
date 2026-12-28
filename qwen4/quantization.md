@@ -145,7 +145,7 @@ Across 40 layers, each attention and MoE HC site has a 256 × 8,192 down matrix 
 | 24 GiB / 32K | 10,126 | 10,240 | 4,608 | 17,260,736 |
 | 25 GiB / 128K | 10,093 | 10,240 | 4,352 | 15,704,256 |
 
-Neither projection family alone reaches full native residency. These projections exclude any new loader or kernel workspace. The current HC execution requires BF16 matrices. A one-site quality pilot can test row-8 weight error by reconstructing to BF16, while a capacity claim requires admitting the row-8 representation without a duplicate BF16 bank.
+Neither projection family alone reaches full native residency. These projections exclude any new loader or kernel workspace. The current HC execution requires BF16 matrices. A guarded one-site pilot reconstructed both row-INT8 matrices to BF16 for the layer-zero MoE mixer during ordinary prefill. The BF16 control matched the full archived score bytes and natural continuation for the 51-token Spanish prompt. Both arms kept the BF16 head, FP8 KV, full expert residency and identical partitioning. The candidate changed the first natural choice from 27,186 to 1,642. The BF16 winner's first score margin moved from +1.125 to −0.750, and the maximum forced-tail KL reached 0.3283 nats against a 0.02 gate. Keep BF16 HC. This experiment tested the reconstructed weights at one site and did not measure packed storage or runtime speed.
 
 ### Layer-three QSA weight-only screen
 
