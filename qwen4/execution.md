@@ -1039,4 +1039,4 @@ Four guarded timing runs disabled count collection and preserved the same archiv
 | Stock | 12.432 → 12.479 | 12.985 → 13.020 | +0.27% |
 | Local | 12.276 → 12.438 | 12.819 → 12.977 | +1.23% |
 
-The lower launch count did not improve 128K request time in either order. Keep the stock path at 128K. The 64K geometry has a larger projected launch reduction and still needs a serving comparison.
+The lower launch count did not improve 128K request time in either order. Keep the stock path at 128K. Both 64K serving audit arms matched the archived output and placement with zero measured expert movement. They observed 2,770 stock and 2,510 tile-local prefill launches. As at 128K, timing comparisons disable count collection.
