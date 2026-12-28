@@ -808,6 +808,12 @@ A guarded 128K observer compared trace-off and trace-on processes at the reviewe
 
 At the first span and tail, the earliest and latest part setup times were about 10 ms apart. The last-publishing part spent 86.361 ms from its first accepted submission return to its last on the first span, and 5.512 ms on the tail. The ordinary tail issued 16,384 logical reads. Its exposed publication interval was 0.13% of request time. This comparison covers one process order and five selected spans. The timestamps describe host submission and publication. The first ordinary gather is the larger remaining exposed read interval in this request.
 
+#### Short first gather
+
+A private 3,964+128 comparison on the reviewed read-lookahead head reused the eight existing 1 MiB loans. The candidate wrote directly into the pinned destination and kept every keyed read, including duplicates, in its original output position. Both arms reproduced all 128 archived IDs, the same placement and quanta, 7,928 reads per part and all eight ordered payload checksums. The audit observed zero pinned dispatches in the ordinary arm and eight in the candidate.
+
+In the instrumented process order, gather publication moved from 112.043 to 48.205 ms after admission. Time to first token moved from 499.842 to 434.338 ms. The trace-off process pair and reverse order are pending.
+
 ### Precomputed GDN inverse norms
 
 C8 recurrence occupied 457.18 ms in the grouped trace. A scratch operator precomputed query and key inverse norms for reuse across value columns. Its first supervisor stopped before CUDA initialization on a stale manifest name. The corrected run matched all BF16 output and FP32 recurrent-state bytes at each size. Zeroed inverse norms changed the output as expected.
