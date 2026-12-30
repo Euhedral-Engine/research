@@ -1313,7 +1313,7 @@ The two remaining orders started with native and ordinary respectively. All nine
 | Native one-draft pair | 44.70 | 0.595 | 0.755 | 0.998 | 1.993 | 46.140 |
 | DFlash2 resident triple | 4.66 | 16.759 | 17.241 | 0.565 | 17.942 | 64.179 |
 
-The table reports medians by column. Each native run accepted 36 of 47 proposals. Subtracting every native proposal interval leaves the host-planned pair 478, 355 and 341 ms behind the corresponding ordinary requests. The resident pair uses a different verifier and needs its own comparison.
+The table reports medians by column. Each native run accepted 36 of 47 proposals. Subtracting every native proposal interval leaves the host-planned pair 478, 355 and 341 ms behind the corresponding ordinary requests. The [resident pair](#a-short-coding-turn-after-512-outputs) uses a different verifier.
 
 #### Proposal cost at the observed acceptance rate
 
@@ -1341,6 +1341,23 @@ Both draft modes accepted 39 of 43 proposals. They repaired at positions 526, 55
 At frontier 595, all 141 logical state regions matched. Ordinary ended in physical slot zero and both pairs in slot one. Each check read the selected slot, including the ten 768-byte attention tails. The resident audit checked status for each physical row separately. Its diagnostic transfers are excluded from speed comparisons.
 
 **Space-time framing.** Moving route selection to device can remove host waits. Running the two singleton bodies in sequence does not guarantee any weight sharing between them. The [distinct record count](#one-and-two-proposals-on-the-same-coding-positions) bounds what a kernel could share.
+
+#### A short coding turn after 512 outputs
+
+A private release runner made a full 512-output request, then admitted a fresh 84-output request with the same 512-token coding prompt. This measures an actual short request separately from time to the 84th output of a longer request. Each mode used one process with the same resident verifier build, FP8 KV and all 10,240 target experts resident. The ordinary control loaded no draft. Both requests preserved the archived IDs and matched all 161 and 141 logical state regions respectively.
+
+| Ordinary first | No draft | Resident one-draft |
+| --- | ---: | ---: |
+| First request to output 84 (s) | 0.787 | 1.510 |
+| First request to output 512 (s) | 4.141 | 4.822 |
+| First decode (tokens/s) | 127.72 | 108.85 |
+| Fresh warm request to output 84 (s) | 0.826 | 0.717 |
+| Warm decode (tokens/s) | 115.86 | 136.47 |
+| Startup to second response (s) | 45.867 | 50.814 |
+
+The warm pair followed the same 43 proposals as the diagnostic run, including the four repairs. Its 109.203 ms prefill, 121.461 ms of draft calls and 486.622 ms of target work accounted for nearly all of the 717.407 ms from admission. Ordinary took 825.762 ms. The pair stayed ahead from output seven, saving 108.355 ms through the last output. Ordinary repeat decode remained above 115 tokens/s in this run.
+
+**Space-time framing.** The first proposal of the initial request cost 743.643 ms. The first warm proposal cost 3.213 ms. Holding the other measured phases fixed, the 43 warm calls could average up to 5.345 ms to break even. They averaged 2.825 ms. The savings on the short turn did not repay the initial cost in this process. The comparison excludes the diagnostic score and route copies.
 
 #### One and two proposals on the same coding positions
 
