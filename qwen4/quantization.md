@@ -856,6 +856,23 @@ A smaller baseline would have to change both projections. Extrapolating the six 
 
 Each upgrade costs 446,464, 192,512 or 323,584 bytes, respectively. With 64 MiB of additional workspace the native exceptions could cover at most 0.15% of keys. These upper bounds assume that the directory can represent the combined format and exclude any additional pool rounding or simultaneous staging. Five of the six sampled combined records lost to native after refitting down. Those records were selected for coverage and cannot estimate how many exceptions the full model would require. Keep native experts for serving.
 
+#### Which demands fit the exceptions?
+
+The 20 GiB cap limits exceptions across the entire model. Rank all 10,240 layer and expert combinations together by frequency in the first 192 steps of the 3,964-token trace. Break ties by layer and then expert ID. Freeze that list for the remaining 192 steps (61,440 demands) and for a separate 512-token coding prompt with 83 single-token decode steps (26,560 demands). The [per-layer control](#what-the-trace-says-about-mixed-dispatch) reproduced all five previous coverage and mixed-dispatch rates.
+
+| New workspace | Exception format | Keys | Later demands covered | Later layer-steps mixed | Coding demands covered | Coding layer-steps mixed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 64 MiB | Native | 15 | 3.42% | 25.53% | 1.69% | 13.10% |
+| 64 MiB | W64 gate/up, native down | 20 | 4.55% | 31.33% | 2.40% | 17.17% |
+| 64 MiB | W56 gate/up, native down | 35 | 6.70% | 41.17% | 3.62% | 25.06% |
+| None | Native | 165 | 19.17% | 68.72% | 10.22% | 50.57% |
+| None | W64 gate/up, native down | 228 | 22.92% | 74.31% | 12.14% | 55.27% |
+| None | W56 gate/up, native down | 383 | 31.54% | 84.54% | 16.79% | 65.60% |
+
+**Space-time framing.** With 64 MiB reserved, the 15 native exceptions span 14 layers. They handle 2,104 later demands in 1,961 mixed packets and 448 coding demands in 435 mixed packets. No eight-expert packet uses these exceptions alone. Even choosing the best 15 independently after seeing every demand could cover only 3.98% and 3.42%, respectively. Just three of the coding prompt's most frequent 15 keys appear in the frozen set.
+
+Wider exceptions can preserve selected contributions, but frequency alone cannot establish quality. The counts assume the baseline's routes, ignore extra staging and charge no time for split packets. The six-record baseline already missed its quality test. These data give no basis for changing the native format.
+
 ## Split prefill check
 
 The 33-token control and a 17+16 split produced identical hidden outputs across all 40 layers and identical prompt and forced-continuation logits. With the same input, placement and workspace, 16+16+1 changed the greedy prompt choice. The first 32 rows still matched. At the singleton tail the embedding, pre-block stream and first GDN input agreed. The first measured divergence was the layer-zero QKV projection. GDN output differed in 40 of 2,048 values and the following MoE input in 607 of 2,048. The n-gram embedding runs before zero-based layer one. The earlier layer-zero trace label incorrectly suggested PLE had already run.
