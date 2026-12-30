@@ -750,21 +750,25 @@ The repeat already avoided all expert file reads during decode with 9,097 RAM sl
 
 #### Sizing a demand-filled expert cache
 
-**Provisional capacity.** Review found additional pinned readbacks, KV table staging and retained gather buffers missing from this revision's host totals. The counts below reproduce the planner at this revision and may exceed the safe serving capacity. A 4,096-row gather followed by 2,048 rows can retain two sizes of pinned buffer at once.
+The Flash planner at `a01ca51b` skips the expert RAM tier when all 10,240 records fit on the GPU. When only some fit, the host tier starts empty and fills on demand. It can hold up to 10,240 records. If it would cover no more records than the GPU cache, the runtime reads directly from the file.
 
-The candidate Flash planner at `06d483f2` skips the expert RAM tier when all 10,240 records fit on the GPU. With partial device placement, a host tier can hold up to all 10,240 records, with data read on first demand. Capacity alone never makes a record readable. If the tier cannot hold more records than the GPU cache, the planner uses the file directly.
+A 42-case CPU check used the actual Qwen4 model index and synthetic budgets. The native profiles below used 4,096-row prefill, a device BF16 head, a 970 MiB mapped embedding, FP8 KV, eight concurrent reads, file-backed n-grams and no prefix checkpoint. The exact device budget for 7,704 slots was 21,473,205,664 bytes at 32K and 22,605,790,624 at 128K. Only the first fits a 20 GiB device cap.
 
-A 34-case CPU check used the real Qwen4 model index and synthetic memory limits. For the native rows below, the device budget was set to the exact threshold for 7,704 slots at each context length. This took 21,473,205,664 bytes at 32K and 22,605,790,624 bytes at 128K. Only the first fits a 20 GiB device cap. Both used 4,096-row prefill, a device BF16 head, a 970 MiB mapped embedding, FP8 KV, eight concurrent reads, file-backed n-grams and no prefix checkpoint.
+| Upload ring (MiB) | RAM slots at 12 GiB | At 16 GiB, 32K | At 16 GiB, 128K | At 18 GiB | Host budget for 10,240 (GiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 0 | 9,036 | 9,036 | 10,240 | 17.988 |
+| 128 | 0 | 8,998 | 8,998 | 10,209 | 18.050 |
+| 256 | 0 | 8,923 | 8,922 | 10,133 | 18.175 |
 
-| Upload ring (MiB) | RAM slots at 12 GiB | At 16 GiB | At 18 GiB | Host budget for 10,240 (GiB) |
-| ---: | ---: | ---: | ---: | ---: |
-| 64 | 0 | 9,041 | 10,240 | 17.980 |
-| 128 | 0 | 9,003 | 10,214 | 18.042 |
-| 256 | 0 | 8,928 | 10,138 | 18.167 |
+At 32K with a 64 MiB ring, the fixed host allowance is 1,152,627,728 bytes. Full coverage adds 18,161,336,320 bytes of records and 350,304 bytes of metadata. An 18 GiB host limit leaves 12.43 MiB for this plan. Increasing the ring to 128 MiB puts full coverage 51.57 MiB over the same limit. At 128K, KV table staging adds another 81,920 bytes.
 
-These counts were identical at both context lengths. With the 64 MiB ring, mapped weights, staging, upload and prefill together cost 1,143,685,128 host bytes. Full coverage adds 18,161,336,320 bytes of records and 350,304 bytes of metadata. An 18 GiB host budget leaves 20.96 MiB at that ring size. A 128 MiB ring exceeds it by 43.04 MiB for full coverage. This explains why the earlier 9,097-slot measurement at 16 GiB cannot serve as a capacity prediction for the revised planner.
+**Space-time framing.** Returning a pinned buffer can leave it in the pool. A 4,096-row gather followed by 2,048 rows can retain both size classes. The revised bound includes 8,404,992 bytes for additional retained classes, 496,648 bytes for two permanent readbacks and per-layer KV table staging. It assumes no reuse between borrowers. The previous 9,041-slot estimate at 16 GiB with a 64 MiB ring omitted those charges. The earlier 9,097-slot serving measurement used another planner.
 
-A separate limit on pinned weights also changes placement. At each context's minimum device budget for all native experts, limiting pinned weights to 512 MiB moved the embedding onto the device. That left space for 9,666 experts. These are allocation checks. The [compact plan](quantization.md#optional-expert-companion) uses the same upload ring in two phases.
+At the minimum device budget for all native experts, either a 512 MiB or a 970 MiB pinned ceiling moved the embedding onto the device and left 9,666 expert slots. The embedding alone would consume the entire 970 MiB ceiling. At 32K, a ceiling of 1,067,774,984 bytes admitted the mapped embedding, required transport and a 4 MiB ring. One byte less switched back to the device embedding.
+
+For smaller device budgets the native planner can also map the BF16 output head, keeping the device head first when it fits. With a 12 GiB host cap and 64 MiB ring the 7 GiB / 32K profile admitted 408 GPU slots and the 8 GiB / 128K profile admitted 374. Both reserved 6,041 demand-filled RAM slots. The minimum 16-slot device plans required 6,820,896,160 and 7,953,481,120 bytes respectively. One byte less failed admission in each case. The PLE key and value projections still have to fit on the device. These results cover placement and loader checks. No GPU timings were taken.
+
+The [compact plan](quantization.md#optional-expert-companion) reuses its upload ring in two phases. The maximum-width profiles leave insufficient device memory for an additional prefix checkpoint.
 
 #### Which expert reads can previous routes predict?
 

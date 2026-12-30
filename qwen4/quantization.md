@@ -536,10 +536,10 @@ The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) als
 
 | Device cap and context | Rows | Host bytes | Device bytes left | Device bytes for a checkpoint |
 | --- | ---: | ---: | ---: | ---: |
-| 24 GiB at 32K | 6,912 | 1,141,597,192 | 29,954,400 | 144,162,816 |
-| 25 GiB at 128K | 6,656 | 1,140,226,056 | 28,275,040 | 141,213,696 |
+| 24 GiB at 32K | 6,912 | 1,158,928,400 | 29,954,400 | 144,162,816 |
+| 25 GiB at 128K | 6,656 | 1,157,639,184 | 28,275,040 | 141,213,696 |
 
-Neither maximum-width placement has room for that checkpoint at the stated cap. The provisional host totals exclude additional readbacks, KV staging and retained gather buffers identified during review.
+Neither maximum-width placement has room for that checkpoint at the stated cap. The corrected host totals include the 2 MiB directory, persistent readbacks, KV table staging and 16,793,600 bytes for extra retained buffer classes. The pinned portions are 1,121,907,720 and 1,121,989,640 bytes respectively.
 
 #### Private startup and serving measurements
 
