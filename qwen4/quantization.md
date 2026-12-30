@@ -692,7 +692,7 @@ A separate CPU experiment at 24 GiB and 128K tested a different order for placin
 
 #### Mapped BF16 head at 24 GiB and 128K
 
-A local follow-up changed the placement order so that mapping the BF16 output head also frees the two PLE projections to stay on the device. A matched pair on an RTX 5090 served the same 128,000-token retrieval prompt and all 64 archived greedy outputs with FP8 KV, a 24 GiB device cap, a 12 GiB host budget and automatic prefill. Native ran first. Both processes used the same release binary, native library and 12 primed CUDA modules. Both released all tracked allocations.
+Revision `c8e165ce` changed placement so that mapping the BF16 output head leaves enough device memory for both PLE projections. This policy reached `rust/next-21` at `edb59b52`. A matched pair on an RTX 5090 served the same 128,000-token retrieval prompt and all 64 archived greedy outputs with FP8 KV, a 24 GiB device cap, a 12 GiB host budget and automatic prefill. Native ran first. Both processes used the same release binary, native library and 12 primed CUDA modules. Both released all tracked allocations.
 
 | Placement | Prefill rows | Experts on device | Ready (s) | Request to first token (s) | Decode (tokens/s) | Request (s) | Launch through cleanup (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

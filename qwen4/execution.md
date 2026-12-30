@@ -89,7 +89,7 @@ The 16-read window saved 0.128–0.477 s in publication and added 0.148–0.761 
 
 **Space-time framing.** The loader can skip a CPU checksum pass over 18.16 GB after reading the native expert records. The full bank becomes available once the transfers and route-table work finish. This changes the integrity guarantee. The operator selects the model. The candidate keeps the file guards, layout, length and completion checks, but a change to payload bytes that preserves the layout and length can go undetected at startup. The Qwen4 MoE converter verifies the source digests. A separate offline verifier can check stored record CRCs. Startup requires no offline approval. This comparison covers full native startup only.
 
-The paired test used four fresh processes on the RTX 5090. The control at `9c02c65c` checked all 10,240 record CRCs. The local candidate at `a5ae5e83` checked none. Both used eight concurrent reads, 16 pinned slots (28,377,088 bytes), a 7,936-row prefill limit and FP8 KV. Admission was identical at 26,828,553,888 device bytes and 1,193,053,968 host bytes. The earlier read-window experiment used a different build and memory plan.
+The paired test used four fresh processes on the RTX 5090. The control at `9c02c65c` checked all 10,240 record CRCs. Revision `a5ae5e83` checked none. The change reached `rust/next-21` at `edb59b52`. Both used eight concurrent reads, 16 pinned slots (28,377,088 bytes), a 7,936-row prefill limit and FP8 KV. Admission was identical at 26,828,553,888 device bytes and 1,193,053,968 host bytes. The earlier read-window experiment used a different build and memory plan.
 
 | Order | CRC | Bank publication (s) | Runtime ready (s) | Catalog (s) |
 | --- | --- | ---: | ---: | ---: |
@@ -791,7 +791,7 @@ The [compact plan](quantization.md#optional-expert-companion) reuses its upload 
 
 #### Demand-filled banks at 16 and 18 GiB
 
-The native path’s record checksum depends on placement. Full device routing checks the CRC as it prepares the bank at startup. The partial host-routed path doesn’t run that check on each demand. Removing a per-miss CRC would save no time in this configuration. This behavior dates to `f136d585` and holds through `763eb409`. A [separate test](#native-bank-checksums-and-runtime-readiness) measured the effect of skipping the startup scan on a full bank.
+From `f136d585` through `763eb409`, full device routing checked each native record CRC during startup. The partial host-routed path already skipped that check on demand, so removing a per-miss CRC could save no time in this configuration. Since `edb59b52`, both paths use the same read checks. A [separate test](#native-bank-checksums-and-runtime-readiness) measured the effect of skipping the startup scan on a full bank.
 
 The installed release driver at `8edaa2a3` ran the same 3,964-token prompt twice per process with 128 outputs each time. At 20 GiB of device memory both runs used 7,704 device slots, 4,096-row prefill, FP8 KV, a 64 MiB upload ring and host routing. The host limit was the only setting that changed. Prompt reuse was off. All four requests matched all 128 archived IDs.
 
@@ -982,7 +982,7 @@ The 6,417-token prompt changed one digit after the checkpoint. A fresh original 
 
 #### Prompt reuse with a mapped BF16 head
 
-At 24 GiB and 128K context capacity, the [mapped head placement](quantization.md#mapped-bf16-head-at-24-gib-and-128k) fits the compact bank and a checkpoint with explicit 5,888-row prefill. The local follow-up at `c8e165ce` admitted 25,759,026,848 device bytes and 2,170,709,328 host bytes. This includes 132,366,336 device and 64,832 host bytes for the checkpoint. All 10,240 compact experts and both PLE projections stayed on the GPU. The embedding and output head used mapped memory. There were no host expert slots.
+At 24 GiB and 128K context capacity, the [mapped head placement](quantization.md#mapped-bf16-head-at-24-gib-and-128k) fits the compact bank and a checkpoint with explicit 5,888-row prefill. Revision `c8e165ce` admitted 25,759,026,848 device bytes and 2,170,709,328 host bytes. This includes 132,366,336 device and 64,832 host bytes for the checkpoint. All 10,240 compact experts and both PLE projections stayed on the GPU. The embedding and output head used mapped memory. There were no host expert slots.
 
 The 5,905-token chat changed one digit in the final 17 tokens. The original question produced `2` and EOS. The fresh and restored edits both produced `3` and EOS. The restore credited 5,888 tokens during generation and at completion. Fresh requests and an independent server scope got no credit. Refusing a preparation and recovering also passed. Three captures and five lookups produced two hits. Shutdown released all tracked claims.
 
