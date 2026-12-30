@@ -1125,6 +1125,16 @@ Native accepted 39 of 43 proposals each time, but its host-planned verifier was 
 
 DFlash2 reduced target work in all three orders. To tie total request time at the same target and bridge costs, its 37 proposals could average at most 5.38, 1.37 and 2.82 ms respectively. The averages **after** the first were 7.62, 8.28 and 9.59 ms. Replacing just the first proposal with each run's later average projects requests of 0.969, 1.021 and 1.021 s against 0.886, 0.766 and 0.771 s ordinary. These estimates hold the remaining work fixed. Warm repeat requests need separate measurements.
 
+The independent technical prompt used the same binary and 512 + 84 geometry. The first rotation ran DFlash2, native and ordinary in that order. All three processes matched the 84 archived IDs and terminal logical state. Native accepted 36 proposals and repaired 11. DFlash2 committed one, two and three rows on 9, 11 and 17 attempts respectively, then finished with an ordinary step.
+
+| Technical, first order | Decode tokens/s | First proposal (s) | All proposals (s) | Target decode work (s) | Request (s) | Startup to response (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary resident singleton | 128.91 | — | 0 | 0.644 | 0.770 | 37.947 |
+| Native one-draft pair | 44.46 | 0.595 | 0.755 | 1.111 | 2.004 | 46.447 |
+| DFlash2 resident triple | 4.62 | 16.898 | 17.390 | 0.589 | 18.104 | 64.179 |
+
+In this rotation, DFlash2 could spend 1.52 ms per proposal to tie the ordinary request, holding other work constant. After the first, its proposals averaged 13.66 ms. The native verifier's target work alone exceeded the entire ordinary request.
+
 ### Recorded one-proposal verifier schedule
 
 The archived 512-output fixture has 511 causally aligned recorded proposals. Replaying acceptance on CPU gives 214 accepts, 82 rejects and one terminal step. A minimal four-output script rejects at position 512 and then accepts at 513, followed by an ordinary forced step to expose state drift. An intentionally shifted proposal sequence failed the alignment check. The four-output resident witness also passed on the RTX 5090. It kept all 10,240 experts resident, ran both rows through an independently checked device route, and used the existing host repair transaction. Five paired-versus-serial logit rows matched byte for byte, including the discarded proposal and the subsequent ordinary continuation. Live GDN, PLE, logical QSA, FP8 KV, and sequence frontiers matched at all four checked positions. The run took 39.484 s including startup and teardown, kept at least 7,125 MiB free and peaked at 45.47 °C. The witness ran the per-row expert launches sequentially and served as a correctness check. The longer 48-output replay then passed on the resident path with 21 accepted pairs, four rejected pairs and one terminal step. It retained aligned state and exact logits on all committed boundaries and four discarded rows. The guarded run took 46.005 s, kept at least 7,121 MiB free and peaked at 44.91 °C. An ordered observer recorded both rows' actual routes.
