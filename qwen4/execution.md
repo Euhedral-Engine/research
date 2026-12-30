@@ -855,6 +855,8 @@ At the first span and tail, the earliest and latest part setup times were about 
 
 #### Short first gather
 
+Integration revision `eccc63de` includes the direct path for eligible 2,049–4,096-row FP8 first spans. Each ordered destination uses the loan already owned by the gather. A cancellation drains accepted reads, and the Flash owner tracks the submitted request through retirement. The reviewed branch at `91d7bd7d` passed all seven required checks. The measurements below identify the earlier candidate builds used for performance and parity.
+
 A private 3,964+128 comparison on the reviewed read-lookahead head reused the eight existing 1 MiB loans. The candidate wrote directly into the pinned destination and kept every keyed read, including duplicates, in its original output position. Both arms reproduced all 128 archived IDs, the same placement and quanta, 7,928 reads per part and all eight ordered payload checksums. The audit observed zero pinned dispatches in the ordinary arm and eight in the candidate.
 
 In the instrumented process order, gather publication moved from 112.043 to 48.205 ms after admission. Part setup spread narrowed from 84.985 to 3.629 ms. The ordinary path issues the full list from each part frame. The owned path starts a bounded window and refills it as credits return, so both submission cadence and pageable copies changed.
