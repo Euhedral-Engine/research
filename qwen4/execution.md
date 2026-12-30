@@ -731,6 +731,25 @@ At 20 GiB, both 32K scratch arms used FP8 KV, a 4,096-row workspace, 7,704 slots
 
 The two arms issued the same number of expert requests. Indexed packing had 68 more cold and 118 more repeat prefill fills and evictions, plus three and one more during decode. The descriptive prefill difference was under 1% in each phase. The transfer counters measure device expert-cache fills. Hold the ordered fetch, arrival, lease release, and eviction sequence fixed on both arms before attributing a partial-bank timing change to packing.
 
+#### Which expert reads can previous routes predict?
+
+An independent replay of the `b5ff035a` file-backed trace joined each ordered eight-expert demand to its resident or absent result. It covered the 384 decode steps after the initial output on the 3,964 + 385 fixture, with 7,704 device slots, FP8 KV and no expert RAM tier. A key identifies both the layer and the expert.
+
+**Every one of the 2,002 misses was the first use of its key in this decode.** Of 6,084 distinct keys, 4,082 hit on first use. All 116,796 later demands hit, including 34,083 repeat demands for the initially missing keys. First use here excludes prefill. This observation holds even where the initial slot contents are unknown.
+
+| Decode steps | Steps with a miss | Layer groups with a miss | Missing records |
+| --- | ---: | ---: | ---: |
+| 1–32 | 32 | 311 | 587 |
+| 33–128 | 96 | 549 | 703 |
+| 129–256 | 116 | 432 | 468 |
+| 257–352 | 73 | 189 | 197 |
+| 353–384 | 24 | 45 | 47 |
+| All 384 | 341 | 1,526 | 2,002 |
+
+Replaying the preceding token's choices generated 119,496 candidates. An online top-ten co-occurrence predictor generated 149,208. Both drew only from previously seen keys. Neither could cover a miss in this trace. A predictor using the next router on current activations can name unseen keys and needs its own test.
+
+**Space-time framing.** Earlier reads can remove an exposed wait only if the record is absent and arrives before demand. With perfect advance knowledge, one candidate per layer and four reads outstanding, four host slots cost 7,094,272 bytes. The recorded service intervals allowed 1,024 timely reads. The modeled idle saving was at most 1.808 ms/token overall and 0.585 ms/token in the last 32, before prediction overhead and the ordinary device upload. No prefetch ran during the recorded request.
+
 ### Flash-Next prefix checkpoint sizing
 
 The promoted Flash-Next path starts a fresh sequence for each request and reports zero cached prompt tokens. The generic host prefix cache is opened by a different generation path. A Flash-Next checkpoint must restore the GDN recurrence and convolution for all 30 GDN layers, PLE convolution and n-gram history, the QSA compressed keys and partial block tails, and the ten FP8 KV frontiers together.
