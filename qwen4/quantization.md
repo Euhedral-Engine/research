@@ -1164,6 +1164,8 @@ The original checkpoint ran one decoder layer at a time on the same RTX 5090. Bo
 | NVIDIA, packed | 49.34% | `1` | 0.158583 | 0.000101 |
 | Native | 47.77% | `1` | 0.525582 | 0.000029 |
 
+A separate CPU control fed identical synthetic BF16 inputs to the two packed reference implementations. At all 20 distinct prefix lengths across the four fixtures (33, 34 and 43–60), packed K/V bytes, expanded FP16 values, FP16 probabilities and BF16 output bits matched. Changing one V input changed both its encoding and the output at every length. This checks the two emulators on those inputs. The serving kernels use a different online reduction.
+
 Each KL uses the original eager BF16 distribution as reference. After forcing `1`, every path assigned at least 99.96% to `7`. On the first step, packing the attention readout changed the NVIDIA winner but kept the original winner. This illustrates why a BF16 readout of the NVIDIA checkpoint cannot stand in for a BF16 model.
 
 **Space-time framing.** Layer streaming allowed one full pass to score both attention settings. The reference recomputed the exact causal histories without padding, generation or reuse of KV state. Its runtime includes streaming the weights from storage and is unsuitable as a serving speed comparison.

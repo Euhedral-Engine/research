@@ -1329,6 +1329,20 @@ The new control and 60 prior tests passed. Removing the exact completion check a
 
 **Space-time framing.** The table allocation can outlive a request. Its mappings are valid only while the current leases protect them. Slot reuse therefore needs fresh validation at the quiet boundary even when the old and new addresses match. This is a CPU test of the owner path. The [device pressure tests](#forced-eviction-under-partial-routing) replaced distinct unpinned slots, and the [three successive device bindings](#three-successive-partial-routing-requests) saw no evictions.
 
+#### Limits of the 20-layer plan
+
+The measured 20-layer plan protected 5,120 experts. Its timing runs left 5,006 ordinary slots, and its eviction test left 4,990. Neither ordinary allowance has been validated as a minimum. Holding either allowance fixed gives the same upper bounds below. Each layer needs all 256 records.
+
+| Device / context | Measured workload | Device slots | Cumulative uploads | Evictions | Free slots at the end | Upper bound on pinned layers |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 20 GiB / 32K | Two 3,964 + 128 requests | 7,704 | 15,523 | 7,819 | 0 | 10 |
+| 24 GiB / 128K | 128,000 + 64 | 9,487 | 29,249 | 19,762 | 0 | 17 |
+| 24 GiB / 128K | 128,000 + 512 | 9,487 | 29,352 | 19,865 | 0 | 17 |
+
+Each ordinary native cache started empty. Every upload succeeded and each eviction removed one resident record. Subtracting evictions from uploads gives the occupied slots. At 20 GiB the [16 and 18 GiB host plans](#demand-filled-banks-at-16-and-18-gib) agreed on these counts. The first request already filled the cache. The counters do not identify which layers were complete. There could have been none.
+
+**Space-time framing.** With no free slots, the 37 additional fills used after coding would displace ordinary records. Even the [largest planned native bank at 24 GiB / 128K](quantization.md#full-native-decode-with-a-narrower-prefill) has 10,003 slots, enough for at most 19 complete layers with either ordinary allowance. A smaller graph or a reduced allowance would need its own eviction and latency checks. The measured 20-layer gain applies to the 24 GiB / 32K placement.
+
 ### What changes for MTP
 
 With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
