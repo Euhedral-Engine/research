@@ -748,6 +748,22 @@ The RAM tier delayed the first token by 183 ms on the initial request. From outp
 
 The repeat already avoided all expert file reads during decode with 9,097 RAM slots. Covering all 10,240 records would add 1.89 GiB of payload. The remaining 196 prefill reads requested 331.52 MiB in total. Preloading the whole bank would also move work to startup. Count that cost separately before selecting full residency.
 
+#### Sizing a demand-filled expert cache
+
+The candidate Flash planner at `06d483f2` skips the expert RAM tier when all 10,240 records fit on the GPU. With partial device placement, a host tier can hold up to all 10,240 records, with data read on first demand. Capacity alone never makes a record readable. If the tier cannot hold more records than the GPU cache, the planner uses the file directly.
+
+A 34-case CPU check used the real Qwen4 model index and synthetic memory limits. For the native rows below, the device budget was set to the exact threshold for 7,704 slots at each context length. This took 21,473,205,664 bytes at 32K and 22,605,790,624 bytes at 128K. Only the first fits a 20 GiB device cap. Both used 4,096-row prefill, a device BF16 head, a 970 MiB mapped embedding, FP8 KV, eight concurrent reads, file-backed n-grams and no prefix checkpoint.
+
+| Upload ring (MiB) | RAM slots at 12 GiB | At 16 GiB | At 18 GiB | Host budget for 10,240 (GiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 64 | 0 | 9,041 | 10,240 | 17.980 |
+| 128 | 0 | 9,003 | 10,214 | 18.042 |
+| 256 | 0 | 8,928 | 10,138 | 18.167 |
+
+These counts were identical at both context lengths. With the 64 MiB ring, mapped weights, staging, upload and prefill together cost 1,143,685,128 host bytes. Full coverage adds 18,161,336,320 bytes of records and 350,304 bytes of metadata. An 18 GiB host budget leaves 20.96 MiB at that ring size. A 128 MiB ring exceeds it by 43.04 MiB for full coverage. This explains why the earlier 9,097-slot measurement at 16 GiB cannot serve as a capacity prediction for the revised planner.
+
+A separate limit on pinned weights also changes placement. At each context's minimum device budget for all native experts, limiting pinned weights to 512 MiB moved the embedding onto the device. That left space for 9,666 experts. These are allocation checks. The [compact plan](quantization.md#optional-expert-companion) uses the same upload ring in two phases.
+
 #### Which expert reads can previous routes predict?
 
 An independent replay of the `b5ff035a` file-backed trace joined each ordered eight-expert demand to its resident or absent result. It covered the 384 decode steps after the initial output on the 3,964 + 385 fixture, with 7,704 device slots, FP8 KV and no expert RAM tier. A key identifies both the layer and the expert.

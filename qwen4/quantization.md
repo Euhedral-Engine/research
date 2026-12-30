@@ -522,6 +522,15 @@ An independent offline comparison inverted all 10,240 records and recovered both
 
 A separate GPU check used eight layer-zero experts split across two resized pools. It reconstructed all 1,572,864 native scale bytes and rejected an incorrect directory extent. This direct kernel check bypassed the serving launcher. Installed startup, request parity and rollback still need qualification.
 
+The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) also checked both compact cases with the actual index, ample host headroom and a single 64 MiB upload ring. The ring is reused for fixed weights. Neither case reserves a duplicate expert cache in RAM. The optional prompt checkpoint is a separate allocation.
+
+| Device cap and context | Rows | Host bytes | Device bytes left | Device bytes for a checkpoint |
+| --- | ---: | ---: | ---: | ---: |
+| 24 GiB at 32K | 6,912 | 1,141,597,192 | 29,954,400 | 144,162,816 |
+| 25 GiB at 128K | 6,656 | 1,140,226,056 | 28,275,040 | 141,213,696 |
+
+Neither maximum-width placement has room for that checkpoint at the stated cap. These CPU checks describe capacity before a serving request.
+
 #### Private startup and serving measurements
 
 A private overlay connected compact preflight to the native Flash startup chain. CPU tests bound the complete 10,240-entry directory and its certificates to the opened source artifact, refused a wrong descriptor and spool, and exercised the real planner and memory account. The two constrained profiles selected 6,912 and 6,656 rows with 25,740,025,664 and 26,815,323,968 charged device bytes, respectively. The account returned to zero after release. The preflight stops before allocating or publishing expert pools. The first live control started and closed the native partial-bank model at 24 GiB and 32K with 10,126 expert slots and 4,096 prefill rows. The live compact arm bound the authorized spool, admitted and released 25,740,025,664 device bytes at 6,912 rows, and stopped before allocating expert pools. The wrong spool reached the custody check and was refused. Both refusals delivered no model, and all three processes closed with zero tracked device bytes.
