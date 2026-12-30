@@ -1152,6 +1152,22 @@ The four longest input histories contain 205 tokens in total, ending just before
 
 **Space-time framing.** Only 542,720 bytes of original n-gram values were needed for these prefixes. Holding the row addresses fixed permits a direct check of table precision with the same expert operators. A comparison between the two released checkpoints alone also changes the routed experts and their arithmetic.
 
+#### Arithmetic check with original BF16 weights
+
+The original checkpoint ran one decoder layer at a time on the same RTX 5090. Both settings recomputed each complete prefix with the [same Transformers revision](https://github.com/huggingface/transformers/tree/f49b28caecaa62d8ada68f639d06aad8b2aea7b6) and PyTorch 2.15.0. One setting used eager BF16 attention. The packed setting emulated FP8 K/V in all ten QSA readouts, including rounding the globally normalized probabilities. It kept the original BF16 weights. Native used incremental FP8 KV with the NVIDIA export and a BF16 head.
+
+| Weights and execution | Probability of `1` at the prompt | Top token | KL at prompt | KL after forcing `1` |
+| --- | ---: | --- | ---: | ---: |
+| Original, eager BF16 | 67.29% | `1` | 0 | 0 |
+| Original, packed | 63.74% | `1` | 0.062756 | 0.000014 |
+| NVIDIA, BF16 readout | 6.86% | `##` | 1.779034 | 0.000058 |
+| NVIDIA, packed | 49.34% | `1` | 0.158583 | 0.000101 |
+| Native | 47.77% | `1` | 0.525582 | 0.000029 |
+
+Each KL uses the original eager BF16 distribution as reference. After forcing `1`, every path assigned at least 99.96% to `7`. On the first step, packing the attention readout changed the NVIDIA winner but kept the original winner. This illustrates why a BF16 readout of the NVIDIA checkpoint cannot stand in for a BF16 model.
+
+**Space-time framing.** Layer streaming allowed one full pass to score both attention settings. The reference recomputed the exact causal histories without padding, generation or reuse of KV state. Its runtime includes streaming the weights from storage and is unsuitable as a serving speed comparison.
+
 ### Wide prompt boundaries
 
 The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-row page to split 7,937 tokens into 7,680 + 257. It preserved the original singleton for 8,193 tokens as 7,936 + 256 + 1. Both eight-token continuations matched the corresponding 4,096-row controls with FP8 KV and with the then-default NVFP4 KV. The current package defaults to FP8 KV. FP8 used preloaded banks. NVFP4 loaded 9,518 records during the first request and nine during the second at both widths.
