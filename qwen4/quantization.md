@@ -842,6 +842,24 @@ A CPU test through the checked artifact reader replaced only that expert’s lay
 
 A separate archive audit examined 80 measured deeper-layer operands from technical and coding runs. The technical history shared 3,972 input tokens with a previous calibration conversation. Excluding common-prefix positions left 45 technical operands and 32 coding operands, all at layers 7 and 24. Three experts met the raw 16 calibration and eight held-out operand counts. Each had only one conversation per side and failed the frozen two-per-side gate. Layer zero had route IDs but no complete new gate/up operands. The strict new-conversation split had one held-out conversation and no calibration conversations. No expert qualified for a fresh rare-decode fit on that archive.
 
+### Can near misses improve a lightly sampled expert?
+
+A CPU reconstruction matched all 451 ordered top-eight routes and all 3,608 BF16 coefficient words in the archive. Lower ranks are estimates. Expert 93 had 57 and zero selected prefill rows in the two calibration conversations, then one and six in the evaluation pair. It failed the two-conversation and eight-evaluation-row requirements. Expert 100 had 15 and one in calibration and one and 12 in evaluation. It qualified before subsampling. The same 13 evaluation rows had already scored a previous refit, so this comparison is exploratory.
+
+Every refit kept the original block and global scales, native down projection and 0.1 damping. A four-row subset contained three technical inputs and one coding input. Both expanded subsets added six technical and two coding inputs where the router had skipped expert 100. One took estimated ranks 9–16, including two ties at rank nine. The random control excluded those ranks and matched conversation, prefill phase and squared input RMS quartile. Neither set of added inputs counted toward coverage.
+
+| Gate and up codes | Pooled error | City tool, 1 row | Multilingual prose, 12 rows | Worst row |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 14.429% | 18.197% | 14.401% | 20.130% |
+| Four selected | 15.379% | 16.112% | 15.374% | 21.161% |
+| All 16 selected | 14.965% | 15.753% | 14.959% | 20.627% |
+| Four plus eight near the cutoff | 14.738% | 16.419% | 14.726% | 20.546% |
+| Four plus eight matched random inputs | 14.915% | 16.053% | 14.907% | 19.213% |
+
+Error is route-weighted relative L2 against BF16 in an approximate CPU W4A4 replay. The worst row uses unweighted relative L2. The CPU reciprocal and SiLU can round differently from the device.
+
+**Space-time framing.** Reusing mixed inputs from nearby router ranks adds calibration work while keeping the served record layout and down projection fixed. The near-cutoff fit reduced pooled error by 0.640 percentage points versus four rows alone and 0.177 points versus random additions. It still trailed the original codes by 0.309 points. The random control had the lowest worst-row error. Retain the native codes. This sample supplies no evidence about independent decode quality.
+
 ### Independent decode coverage
 
 Four standalone requests each produced 512 ordinary greedy tokens, giving 511 decode inputs after the initial prefill. The 2,044 layer-zero rows contain 16,352 ordered expert selections. The calibration prompts covered a Java LRU cache and CPU instructions. The held-out prompts covered a Python sales report and a lighthouse story. The prompts, split and six experts with reference weights were frozen before collection. No prompt positions or speculative proposals contributed.
