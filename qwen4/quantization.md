@@ -1247,6 +1247,44 @@ The JSON opener illustrates the difference between following the teacher and mat
 
 **Space-time framing.** The four fixtures used 2,120 distinct rows. The test supplied only those original values and checked the ordered lookups at each position. Replaying unchanged values at the arithmetic prompt and final Spanish position reproduced all four baseline score vectors byte for byte. The two substitutions produced 86 full-vocabulary vectors across the 43 positions. These short forced prefixes provide no evidence of a general quality gain that would justify doubling the table footprint.
 
+##### How the rest of the model changes the table effect
+
+With Qwen’s original expert weights and eager BF16 attention, substituting the NVIDIA n-gram values preserved **all 41 top choices**. The teacher still lost probability on average. On the NVIDIA expert path, making the same table change moved five top choices and increased the teacher’s average log probability.
+
+The comparison below always starts with Qwen’s original BF16 table and ends with NVIDIA’s E4M3 values scaled and rounded to BF16. Each row keeps the routed expert weights, activation arithmetic, operators and attention setting fixed. The NVIDIA rows reverse the table change in the preceding experiment. Their forward KL was recomputed with the original table as reference.
+
+| Attention | Expert path | Same top token | Mean KL (nats) | Mean teacher NLL change (nats) | Without the first JSON position |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Eager BF16 | Qwen BF16 | 41/41 | 0.02019 | +0.07727 | +0.02042 |
+| Eager BF16 | NVIDIA NVFP4 | 36/41 | 0.11157 | −0.05380 | −0.06796 |
+| Packed FP8 | Qwen BF16 | 38/41 | 0.02544 | +0.16619 | +0.10168 |
+| Packed FP8 | NVIDIA NVFP4 | 38/41 | 0.11047 | +0.12346 | +0.04392 |
+
+The last column keeps 40 positions as a sensitivity check. On the eager Qwen path, the teacher’s JSON opener went from 2.596% to 0.247% probability while the Markdown fence stayed first. With packed attention both paths changed three choices, but only the opening mechanics position changed on both. There the original packed Qwen model tied IDs 4,350 and 12,189. The scorer chooses the smaller ID on ties. Crediting any shared maximum raises packed Qwen agreement to 39/41.
+
+Subtracting the table’s NLL effect on the Qwen path from its effect on the NVIDIA path gives −0.13107 nats with eager attention and −0.04273 with packed attention. The two effects had opposite signs on 16 of 41 eager positions and 17 of 41 packed positions. This comparison includes the interactions with expert weights, activation quantization and execution together. It cannot isolate a single operator. These three conversations provide no general quality ranking.
+
+**Space-time framing.** The 11 passes reused each streamed layer across both attention settings and both sets of lookup values. All 86 unchanged full-vocabulary rows matched the earlier Qwen captures bit for bit, including two arithmetic positions per setting. All 86 substituted rows changed. Independent reductions over every pair agreed within 1.46 × 10⁻¹⁰ nats. The test changes only the values supplied at the 2,120 consumed addresses. It does not measure a serving speedup.
+
+<details>
+<summary>Reproducing the nine score comparisons</summary>
+
+Use the [frozen prompt and teacher IDs](#three-new-forced-continuations) in arithmetic, mechanics, Spanish and JSON order. Append each score row in target order, with vocabulary IDs increasing from 0 to 248,319. Hash only the little-endian BF16 words. Each SHA-256 covers 43 rows and 21,355,520 bytes. The teacher counts and means below exclude the two arithmetic positions.
+
+| Expert path | N-gram table | Attention | Teacher first | Mean teacher NLL (nats) | Score SHA-256 |
+| --- | --- | --- | ---: | ---: | --- |
+| Qwen BF16 | Qwen | Eager BF16 | 30/41 | 1.47508 | `fd38422498968f4d6415f0e9e6255ba94ebf21532298bedbe0c656e173f740b2` |
+| Qwen BF16 | Qwen | Packed | 29/41 | 1.47119 | `96c15c805a97465f4ea2a9463790a92799e1e890c8203dd493950f8e38625572` |
+| Qwen BF16 | NVIDIA | Eager BF16 | 30/41 | 1.55235 | `4bdcdf9492ef3ed48a77e8830f7b94d28d769e3889a22bb8c9b85bc5279b235f` |
+| Qwen BF16 | NVIDIA | Packed | 30/41 | 1.63738 | `6d5d6f643e2c18c1297680aeaffc0c10a4aab70fb37c1cf1dca4ec3dba7d6839` |
+| NVIDIA NVFP4 | Qwen | Eager BF16 | 29/41 | 1.52751 | `524f0ef48c0db45f14343ac80e4dae1f4061644d4687774b2f3299427314b422` |
+| NVIDIA NVFP4 | Qwen | Packed | 30/41 | 1.39749 | `c578cfe5fffbe1101c2d5405ebe471db7cc81514ef8f551923c8544c24151c4d` |
+| NVIDIA NVFP4 | NVIDIA | Eager BF16 | 30/41 | 1.47371 | `e106326701c3e179858147ae51e5224dfe155eb73e86f5263c31a10ffa7eb883` |
+| NVIDIA NVFP4 | NVIDIA | Packed | 29/41 | 1.52095 | `399cb2b358c27935b30af463df8d40b13aea24058023944912d14006b5a6a0ea` |
+| Euhedral NVFP4 | NVIDIA | Native incremental FP8 KV | 30/41 | 1.52934 | `88b5605f89dc4e3cf35cd493d892dfe4ab170b1063884cc322de3f2b9e10a3f4` |
+
+</details>
+
 ### Wide prompt boundaries
 
 The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-row page to split 7,937 tokens into 7,680 + 257. It preserved the original singleton for 8,193 tokens as 7,936 + 256 + 1. Both eight-token continuations matched the corresponding 4,096-row controls with FP8 KV and with the then-default NVFP4 KV. The current package defaults to FP8 KV. FP8 used preloaded banks. NVFP4 loaded 9,518 records during the first request and nine during the second at both widths.
