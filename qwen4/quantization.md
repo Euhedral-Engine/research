@@ -671,7 +671,20 @@ A local follow-up changed the placement order so that mapping the BF16 output he
 
 The device plans charged 25,768,062,368 and 25,740,988,064 bytes, respectively. Compact includes 12,706,048 bytes beyond its base plan for addressing and execution. The host plans charged 1,152,709,648 and 2,173,386,768 bytes, including 1,130,771,464 and 2,139,108,360 pinned bytes. Process memory peaked at 5.72 and 16.94 GB including file cache, with no limit events under the 22 GiB process guard. Physical free GPU memory stayed above 7,790 MiB.
 
-**Space-time framing.** Native transferred 29,249 expert records (51,875,090,432 bytes) during the request. Compact transferred none, but it read the mapped head over the host link. The expert counters exclude those reads. The wider prefill and full bank cut launch-to-first-output time from 36.374 to 29.298 s. Slower decode reduced the saving through cleanup to 4.908 s. This single order measures the combined placement change on a short reply. It does not establish a benefit for longer answers or isolate the cost of the mapped head.
+**Space-time framing.** Native transferred 29,249 expert records (51,875,090,432 bytes) during the request. Compact transferred none, but it read the mapped head over the host link. The expert counters exclude those reads. The wider prefill and full bank cut launch-to-first-output time from 36.374 to 29.298 s. Slower decode reduced the saving through cleanup to 4.908 s. This short reply measures the combined placement change. The longer continuation below tests how the slower decode affects completion.
+
+#### When a longer answer changes the result
+
+A second native-first pair used the same 128,000-token prompt and placements, with a limit of 512 new tokens. Both processes used one primed module set. The native continuation first reproduced the 64 archived IDs. Its remaining 448 IDs became the reference for this comparison. Both paths generated the same 512 tokens and stopped at the length limit.
+
+| Placement at 24 GiB / 128K | Ready (s) | Request to first token (s) | Launch to first token (s) | Decode (tokens/s) | Request (s) | Launch through cleanup (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native, device BF16 head | 7.254 | 29.502 | 36.755 | 26.17 | 49.028 | 56.398 |
+| Compact, mapped BF16 head | 13.239 | 16.540 | 29.779 | 13.46 | 54.509 | 67.900 |
+
+Compact reached the first output **6.977 s earlier from launch**. Native first pulled ahead at output 209 and stayed ahead through output 512. Counting only time since request submission, the crossover was output 370. Native finished 5.481 s earlier on the request clock and 11.502 s earlier through cleanup. Differences use unrounded timestamps.
+
+**Space-time framing.** Compact avoided 29,352 expert uploads totaling 52,057,767,936 bytes. It still had to read the mapped head for every output. Over outputs 1–64 and 384–512, native sustained 26.15 and 26.25 tokens/s. Compact slowed from 13.93 to 13.05. At this capacity the lossless bank favored time to first output and the shorter answer. The longer answer favored native with its head on the device. The observed crossover depends on prompt length, startup and device placement. Neither value defines a general routing threshold.
 
 #### Narrow native prefill on the device
 
