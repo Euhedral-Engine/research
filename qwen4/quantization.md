@@ -259,6 +259,26 @@ The selector traces cover the four full-span ends, the last prompt row and the f
 
 **Space-time framing.** Reconstructing the weights before the BF16 projection isolates a storage change. The cached keys outlive that projection and can affect later rows. Keep BF16 K. This trial establishes a quality failure and gives no native INT8 timing.
 
+#### Isolating the query weights from the gate
+
+A separate layer-three test on the same 32,612-token technical prompt rounded only the query weights to a signed INT8 grid and reconstructed them as BF16 before multiplication. Each of the 16 heads occupies 512 projection rows, with the first 256 for queries and the next 256 for the gate. Rounding changed 7,584,719 of 8,388,608 query weights. All 8,388,608 gate weights stayed byte-identical.
+
+Both guarded processes used the same private executable, FP8 KV and all 10,240 experts on device. Only the candidate's first four 7,936-row chunks used the reconstructed matrix. The 868-row tail and decode kept the original weights. Both arms emitted 128 tokens and ended at the length limit. BF16 matched the archive. The candidate changed output 10 from ID 321 to 11.
+
+The six sampled rows preserved the full projection input, adjacent gate, K and V bytes. At the four full-chunk ends, 3,262, 3,279, 3,342 and 3,229 of 4,096 query outputs changed. The two later samples had zero changes. Layer-three selection scores and ordered block IDs matched. At layer seven, 9–23 of 512 blocks changed per sample. All 24 captured selections agreed with an independent sort and none tied at the cutoff.
+
+| Forced position | KL from BF16 (nats) | Top five in common |
+| ---: | ---: | ---: |
+| 32,611 | 0.003763 | 4 |
+| 32,612 | 0.071524 | 4 |
+| 32,613 | 0.000104 | 5 |
+| 32,614 | 0.000003 | 5 |
+| 32,615 | 0.034609 | 5 |
+| 32,616 | 0.065870 | 5 |
+| 32,617 | 0.000008 | 4 |
+
+**Space-time framing.** Both arms reserved the same additional 32 MiB device matrix. Keeping BF16 multiplication isolates rounding error. All seven forced top tokens matched, yet three distributions exceeded 0.02 nats and the natural continuation changed. Keep the original query weights. This test gives no native INT8 timing or memory saving.
+
 ### Output-head admission boundary
 
 The 248,320 × 2,048 output head is 1,017,118,720 bytes in BF16. A planar row-8 representation with a separate FP32 scale for each output row takes 509,552,640 bytes before any new scratch. Both planes are already 256-byte multiples.
