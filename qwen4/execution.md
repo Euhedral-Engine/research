@@ -1514,6 +1514,19 @@ Two fresh processes each served two requests with the same 512-token coding prom
 
 **Space-time framing.** Holding the draft cut its first proposal from 16,878.381 to 24.676 ms. On the repeat it saved 117.007 ms of target work. Including prefill and other request costs left 112.462 ms for all 37 proposals, or 3.040 ms each. Even the fastest of the next 36 calls took 5.790 ms. Together those 36 cost 511.538 ms. The live repeat lost 423.751 ms on request time. Substituting even the isolated 177.934 ms warm proposal sum into this repeat would leave a 65.472 ms deficit with the other costs held fixed. This one process pair rules out a fix limited to the initial proposal on this trace.
 
+#### A tool request through the generated closing delimiter
+
+The fixed Paris weather prompt contained 366 tokens. Ordinary and DFlash2 each generated the same 25 tokens, including the model's closing tool delimiter (ID 248,059) exactly once at the end. The requested city and function matched the archive. This probe stopped at the complete call, without running an external tool or generating an answer. The native one-draft probe requires 512 input rows, so it did not enter this comparison.
+
+Ordinary used 24 singleton steps. DFlash2 retained one, two or three tokens at 3, 3 and 5 visits respectively. Its final verification retained all three, ending at row 390. Both arms matched all 121 logical state regions across different physical slots. The 390 committed DFlash2 feature rows matched the reference bytes.
+
+| Mode | Prefill (ms) | Target after prefill (ms) | Proposals (ms) | Decode (tokens/s) | Request (s) | Launch to response (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 131.826 | 189.035 | 0 | 126.94 | 0.321 | 39.027 |
+| DFlash2 | 133.868 | 167.359 | 16,517.988 | 1.44 | 16.819 | 60.388 |
+
+**Space-time framing.** The draft worker reserved 1,870,659,584 bytes at peak. Even removing the first 16,436.447 ms proposal leaves 81.541 ms for the next ten against 19.634 ms available for all eleven. This cold pair verifies the stop boundary and shows a deficit that survives subtracting first-call latency. It does not measure the cost of executing a tool or resuming with its result.
+
 #### Host and resident one-draft verification
 
 A private execution check ran ordinary, host-planned and device-resident verification in the same binary on 512 coding inputs and 84 outputs. Each verifier call checked the current token and one live prediction. The resident path used the existing singleton expert kernels twice in order. It read the same complete bank for both rows and reused the workspace after the first row's consumers.
