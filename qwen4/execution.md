@@ -766,9 +766,17 @@ At 32K with a 64 MiB ring, the fixed host allowance is 1,152,627,728 bytes. Full
 
 At the minimum device budget for all native experts, either a 512 MiB or a 970 MiB pinned ceiling moved the embedding onto the device and left 9,666 expert slots. The embedding alone would consume the entire 970 MiB ceiling. At 32K, a ceiling of 1,067,774,984 bytes admitted the mapped embedding, required transport and a 4 MiB ring. One byte less switched back to the device embedding.
 
-For smaller device budgets the native planner can also map the BF16 output head, keeping the device head first when it fits. With a 12 GiB host cap and 64 MiB ring the 7 GiB / 32K profile admitted 408 GPU slots and the 8 GiB / 128K profile admitted 374. Both reserved 6,041 demand-filled RAM slots. The minimum 16-slot device plans required 6,820,896,160 and 7,953,481,120 bytes respectively. One byte less failed admission in each case. The PLE key and value projections still have to fit on the device. These results cover placement and loader checks. No GPU timings were taken.
+For smaller device budgets the native planner can also map the BF16 output head, keeping the device head first when it fits. With a 12 GiB host cap and 64 MiB ring the 7 GiB / 32K profile admitted 408 GPU slots and the 8 GiB / 128K profile admitted 374. Both reserved 6,041 demand-filled RAM slots. The minimum 16-slot device plans required 6,820,896,160 and 7,953,481,120 bytes respectively. One byte less failed admission in each case. The PLE key and value projections still have to fit on the device. These figures come from CPU placement and loader checks. A separate device run exercised the 7 GiB case.
 
 The [compact plan](quantization.md#optional-expert-companion) reuses its upload ring in two phases. The maximum-width profiles leave insufficient device memory for an additional prefix checkpoint.
+
+#### Running with a 7 GiB device budget
+
+The installed candidate at `8edaa2a3` served a 51-token Spanish prompt and matched all 60 reference IDs through the stop token (248046) at a 64-token ceiling. The 32K setting was the context capacity. This used an RTX 5090 with a software budget of 7 GiB and at least 25,482 MiB physically free. It does not establish support on a different GPU with 7 GiB of physical memory.
+
+Both BF16 embedding and output tables were host mapped. The planner kept the PLE projections on the device and admitted 408 native expert slots, 6,041 RAM slots, FP8 KV, a 64 MiB upload ring and a 4,096-row prefill limit. The device plan used 7,516,134,816 bytes including reserves, leaving 57,952 bytes of budget. The 12 GiB host plan used 2,147,808,264 pinned and 10,736,303,602 pageable bytes. The entire process group peaked at 14,763,847,680 bytes including file cache, with no limit or out-of-memory events under a separate 22 GiB ceiling.
+
+**Space-time framing.** Mapping the head removes 970 MiB from fixed device storage. The smaller bank has to replace experts frequently. Both the device miss count and upload bytes were zero at readiness. During the request, 11,093 expert uploads moved 19,674,189,824 bytes and caused 10,685 evictions. These counters cannot distinguish RAM hits from file reads. Readiness took 42.557 s including 32.62 s for the host-routing kernel catalog. First output took 1.149 s from submission, decode ran at 10.96 tokens/s and the whole request took 6.530 s. Tracked live device bytes reached 5,176,574,904 at completion and returned to zero after cleanup.
 
 #### Which expert reads can previous routes predict?
 
