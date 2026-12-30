@@ -1092,7 +1092,17 @@ Each arm starts a new process for a 512-token input and 84 generated tokens. The
 
 All three matched all 84 archived IDs and the final logical state across 141 spans. The active QSA tail changed physical slots with the number of committed groups. The selected bytes matched in all ten attention layers. Native accepted 39 of 43 proposals, repaired four and used one ordinary tail step. DFlash2 committed one, two or three rows in 10, 10 and 17 attempts respectively, then used two ordinary steps.
 
-In this order DFlash2 saved 188 ms of target work relative to ordinary decoding. Its proposals after the first still took 274 ms in total. The first proposal dominated request time, with a further 7.382 s of setup outside the request. This is one cold order. Warm repeat requests and balanced orders on both prompts need separate measurements.
+The next two orders rotated the first arm to native and then DFlash2. All nine fresh processes reproduced the 84 coding IDs, the 141 logical spans and the same acceptance counts per configuration. Ordinary decoding won each order on decode, request time and startup through response. The medians below summarize each metric independently.
+
+| Coding, three orders | Decode tokens/s | First proposal (s) | All proposals (s) | Target decode work (s) | Request (s) | Startup to response (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary resident singleton | 128.81 | — | 0 | 0.644 | 0.771 | 39.166 |
+| Native one-draft pair | 53.02 | 0.521 | 0.654 | 0.911 | 1.693 | 43.139 |
+| DFlash2 resident triple | 4.74 | 16.665 | 16.962 | 0.544 | 17.678 | 61.942 |
+
+Native accepted 39 of 43 proposals each time, but its host-planned verifier was expensive. Subtracting every measured proposal interval still leaves this configuration 167–273 ms behind ordinary on the request. Improving draft speed alone cannot close that gap. The resident pair has a different cost profile.
+
+DFlash2 reduced target work in all three orders. To tie total request time at the same target and bridge costs, its 37 proposals could average at most 5.38, 1.37 and 2.82 ms respectively. The averages **after** the first were 7.62, 8.28 and 9.59 ms. Replacing just the first proposal with each run's later average projects requests of 0.969, 1.021 and 1.021 s against 0.886, 0.766 and 0.771 s ordinary. These estimates hold the remaining work fixed. Warm repeat requests need separate measurements.
 
 ### Recorded one-proposal verifier schedule
 
