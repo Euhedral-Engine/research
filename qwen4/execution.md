@@ -85,6 +85,25 @@ The follow-up at `c8b05cfb` ran 8, 16, 16, then 8 in separate processes with mat
 
 The 16-read window saved 0.128–0.477 s in publication and added 0.148–0.761 s to runtime readiness. It used the same pinned staging and 1,792 more admitted host bytes. Keep eight as the general default. Direct completion establishes the observed I/O mode, while physical storage cache state remains unmeasured.
 
+### Native bank checksums and runtime readiness
+
+**Space-time framing.** The loader can skip a CPU checksum pass over 18.16 GB after reading the native expert records. The full bank becomes available once the transfers and route-table work finish. This changes the integrity guarantee. The operator selects the model. The candidate keeps the file guards, layout, length and completion checks, but a change to payload bytes that preserves the layout and length can go undetected at startup. The Qwen4 MoE converter verifies the source digests. A separate offline verifier can check stored record CRCs. Startup requires no offline approval. This comparison covers full native startup only.
+
+The paired test used four fresh processes on the RTX 5090. The control at `9c02c65c` checked all 10,240 record CRCs. The local candidate at `a5ae5e83` checked none. Both used eight concurrent reads, 16 pinned slots (28,377,088 bytes), a 7,936-row prefill limit and FP8 KV. Admission was identical at 26,828,553,888 device bytes and 1,193,053,968 host bytes. The earlier read-window experiment used a different build and memory plan.
+
+| Order | CRC | Bank publication (s) | Runtime ready (s) | Catalog (s) |
+| --- | --- | ---: | ---: | ---: |
+| 1 | On | 3.216607 | 8.008511 | 0.23 |
+| 2 | Off | 3.099034 | 8.143390 | 0.24 |
+| 3 | Off | 3.050846 | 8.572425 | 0.23 |
+| 4 | On | 3.338310 | 8.726243 | 0.24 |
+
+Skipping CRCs shortened publication by 118 ms in the first pair and 287 ms in reverse order. Runtime readiness took 135 ms longer in the first pair and 154 ms less in the second. The bank became available sooner in both orders. There was no consistent end-to-end startup win.
+
+Every process completed 18,161,336,320 bytes in 10,240 direct reads with zero buffered completions or retries. After a three-token warmup, the same 3,964-token prompt reproduced all 128 archived IDs with zero expert transfers. All four processes started with the same ten application modules and 34 driver binaries. Each retained the original payloads and added two driver files with the same contents as two binaries already present. These observations leave driver cache hits and physical storage cache state unknown.
+
+The first setup stopped at an outdated memory check. Two pilot runs then exposed the extra driver filenames. The new protocol fixed both allowed payloads by size and SHA-256 before the four fresh runs and required the original files to remain unchanged apart from driver bookkeeping. The table excludes those setup and pilot attempts.
+
 ### Pack once before top-k consumers
 
 The converter checks gate/up bit equality and per-layer input scale identity across all experts. The current layer gathers the mixed BF16 row by token, packs it, projects gate/up with SwiGLU, packs down, projects down and applies the route weight. A repeated token's first pack is a function only of its mixed row and this layer's gate/up input scale. Down inputs depend on the expert.
