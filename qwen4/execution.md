@@ -1357,20 +1357,20 @@ At frontier 595, all 141 logical state regions matched. Ordinary ended in physic
 
 #### A short coding turn after 512 outputs
 
-A private release runner made a full 512-output request, then admitted a fresh 84-output request with the same 512-token coding prompt. This measures an actual short request separately from time to the 84th output of a longer request. Each mode used one process with the same resident verifier build, FP8 KV and all 10,240 target experts resident. The ordinary control loaded no draft. Both requests preserved the archived IDs and matched all 161 and 141 logical state regions respectively.
+A private release runner made a full 512-output request, then admitted a fresh 84-output request with the same 512-token coding prompt. This measures an actual short request separately from time to the 84th output of a longer request. Each mode used one process per order with the same resident verifier build, FP8 KV and all 10,240 target experts resident. The ordinary control loaded no draft. Both requests preserved the archived IDs and matched all 161 and 141 logical state regions respectively.
 
-| Ordinary first | No draft | Resident one-draft |
+| No draft → resident one-draft | Ordinary first | Resident first |
 | --- | ---: | ---: |
-| First request to output 84 (s) | 0.787 | 1.510 |
-| First request to output 512 (s) | 4.141 | 4.822 |
-| First decode (tokens/s) | 127.72 | 108.85 |
-| Fresh warm request to output 84 (s) | 0.826 | 0.717 |
-| Warm decode (tokens/s) | 115.86 | 136.47 |
-| Startup to second response (s) | 45.867 | 50.814 |
+| First request to output 84 (s) | 0.787 → 1.510 | 0.769 → 1.173 |
+| First request to output 512 (s) | 4.141 → 4.822 | 4.120 → 4.376 |
+| First decode (tokens/s) | 127.72 → 108.85 | 127.77 → 120.24 |
+| Fresh warm request to output 84 (s) | 0.826 → 0.717 | 0.759 → 0.720 |
+| Warm decode (tokens/s) | 115.86 → 136.47 | 127.84 → 136.11 |
+| Startup to second response (s) | 45.867 → 50.814 | 46.275 → 50.311 |
 
-The warm pair followed the same 43 proposals as the diagnostic run, including the four repairs. Its 109.203 ms prefill, 121.461 ms of draft calls and 486.622 ms of target work accounted for nearly all of the 717.407 ms from admission. Ordinary took 825.762 ms. The pair stayed ahead from output seven, saving 108.355 ms through the last output. Ordinary repeat decode remained above 115 tokens/s in this run.
+Both warm pairs followed the same 43 proposals as the diagnostic run, including the four repairs. Across orders, prefill took 109.203 and 110.127 ms, draft calls took 121.461 and 120.829 ms, and target work took 486.622 and 488.804 ms. Those phases accounted for nearly all of the 717.407 and 719.912 ms from admission. Ordinary took 825.762 and 759.042 ms. The pairs stayed ahead from outputs seven and 20, saving 108.355 and 39.130 ms through the last output. The second order's ordinary repeat stayed near its initial speed.
 
-**Space-time framing.** The first proposal of the initial request cost 743.643 ms. The first warm proposal cost 3.213 ms. Holding the other measured phases fixed, the 43 warm calls could average up to 5.345 ms to break even. They averaged 2.825 ms. The savings on the short turn did not repay the initial cost in this process. The comparison excludes the diagnostic score and route copies.
+**Space-time framing.** The first proposals of the initial requests cost 743.643 and 425.292 ms. The first warm proposals cost 3.213 and 4.867 ms. Holding the other measured phases fixed, the 43 warm calls could average up to 5.345 and 3.720 ms to break even. They averaged 2.825 and 2.810 ms. Neither short turn repaid the initial cost in its process. The comparison excludes the diagnostic score and route copies.
 
 #### One and two proposals on the same coding positions
 
