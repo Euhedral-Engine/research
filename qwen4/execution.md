@@ -1499,7 +1499,20 @@ The learned selector gained one match at positions 512 and 582, gained two at 51
 
 **Space-time framing.** The draft worker reserved 1,883,242,496 bytes at peak in both runs. The warm selector events alone totaled 0.483 and 8.254 ms. The full proposal round trips include other work and each policy ran in one process order. The shorter total for learned selection cannot establish a selector speedup.
 
-The ordinary coding request took 886.233 ms. Holding the original live prefill, target and other costs at 687.251 ms leaves 198.982 ms for proposals. Both warm sums fit by 14.422 and 21.048 ms. The complete standalone replay windows, including feeding the saved features, took 199.533 and 191.493 ms. Small differences in the rest of the path can consume this margin. Use a live warm comparison before deciding whether to train or change the selector.
+The ordinary coding request took 886.233 ms. Holding the original live prefill, target and other costs at 687.251 ms leaves 198.982 ms for proposals. Both warm sums fit by 14.422 and 21.048 ms. The complete standalone replay windows, including feeding the saved features, took 199.533 and 191.493 ms. Small differences in the rest of the path can consume this margin. The [live repeat](#dflash2-on-a-live-coding-repeat) tested that margin.
+
+#### DFlash2 on a live coding repeat
+
+Two fresh processes each served two requests with the same 512-token coding prompt and 84 natural outputs. Ordinary ran first. The other process kept the learned draft loaded between requests and reset its sequence. All four replies matched every archived ID and the 141 terminal state regions. Both draft requests reproduced the archived 595-row target feature tape byte for byte. They kept one, two or three tokens on 10, 10 and 17 visits, then took two ordinary steps.
+
+| Request | Target (ms) | Proposals (ms) | Decode (tokens/s) | Request (ms) | Admission through response (ms) | Launch through response (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First ordinary | 650.281 | 0 | 127.62 | 777.264 | 4,353.784 | 39.422 |
+| First DFlash2 | 550.728 | 17,472.892 | 4.61 | 18,149.913 | 27,941.687 | 63.211 |
+| Repeat ordinary | 657.457 | 0 | 126.22 | 771.715 | 785.672 | 40.273 |
+| Repeat DFlash2 | 540.450 | 536.214 | 77.08 | 1,195.466 | 1,211.713 | 64.504 |
+
+**Space-time framing.** Holding the draft cut its first proposal from 16,878.381 to 24.676 ms. On the repeat it saved 117.007 ms of target work. Including prefill and other request costs left 112.462 ms for all 37 proposals, or 3.040 ms each. Even the fastest of the next 36 calls took 5.790 ms. Together those 36 cost 511.538 ms. The live repeat lost 423.751 ms on request time. Substituting even the isolated 177.934 ms warm proposal sum into this repeat would leave a 65.472 ms deficit with the other costs held fixed. This one process pair rules out a fix limited to the initial proposal on this trace.
 
 #### Host and resident one-draft verification
 
