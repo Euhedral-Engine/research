@@ -1429,6 +1429,10 @@ Both warm pairs followed the same 43 proposals as the diagnostic run, including 
 
 **Space-time framing.** The first proposals of the initial requests cost 743.643 and 425.292 ms. The first warm proposals cost 3.213 and 4.867 ms. Holding the other measured phases fixed, the 43 warm calls could average up to 5.345 and 3.720 ms to break even. They averaged 2.825 and 2.810 ms. Neither short turn repaid the initial cost in its process. The comparison excludes the diagnostic score and route copies.
 
+A separate control kept the native draft loaded after the same live 512-output coding request. It rewound the draft and left it idle for the 84-output request. The draft frontier stayed at zero. The diagnostic checked all 84 BF16 score hashes and 141 terminal state regions against ordinary decoding. All 83 decode rounds used a single target row. The worker recorded exactly the 277 calls from the first request.
+
+In a separate timing run, idle took 760.760 ms at 127.74 tokens/s with 649.709 ms of target work. This was within 1.72 ms of the faster ordinary repeat. The two earlier live measurements finished 43.353 and 40.848 ms sooner and stayed ahead of idle from output 18. This compares one idle run with the two prior live runs using the same target engine and an extended driver for the idle control. It gives no paired estimate of run-to-run variation.
+
 #### One and two proposals on the same coding positions
 
 A fresh one-draft audit and a separate archived two-draft audit used the same 512-token coding prompt. Both reached committed frontier 594 exactly. This gives 82 common target rows (positions 512–593), before the shorter run's final singleton. Their 26,240 committed expert IDs matched in order across all 40 layers. The selected tokens and full BF16 score hashes matched the ordinary reference. The one-draft run also matched the final 141 logical state regions at frontier 595.

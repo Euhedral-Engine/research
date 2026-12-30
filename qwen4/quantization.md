@@ -959,6 +959,21 @@ Calibration selected damping 0.1, 0.1, 1.0 and 0.1 in that expert order. The fou
 
 An optional scale-only control stopped on expert 72. In up-projection row 238, block 78, moving the E4M3 scale code from 102 to 103 lowered squared error by 2.58 × 10⁻¹¹ with unrounded products. After forming the actual FP32 weights it **raised** error by 7.87 × 10⁻¹². Exact sums confirmed the sign change. The scale-only control for this expert remains excluded. The fixed-scale fit used the original scale.
 
+#### Four-expert held-out replay
+
+The sales report and lighthouse story each reproduced all 512 reference IDs and 511 ordered route rows before scoring. Their 95 and 89 selected positions contributed 102 and 112 expert visits respectively. The visits used the [frozen codes](#four-expert-calibration-freeze) without any further fitting. Each cell reports the original and refitted expert’s route-weighted relative L2 error against BF16, in percent. Smaller is better.
+
+| Expert | Visits, sales / story | Weight-only, pooled | CPU W4A4, pooled | CPU W4A4, sales | CPU W4A4, story |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 | 22 / 32 | 8.002 → 7.653 | 12.121 → 11.735 | 16.392 → 16.499 | 12.040 → 11.643 |
+| 72 | 31 / 3 | 12.548 → 12.389 | 18.974 → 19.028 | 18.959 → 18.982 | 19.229 → 19.796 |
+| 116 | 48 / 10 | 8.601 → 8.274 | 13.064 → 12.809 | 12.998 → 12.686 | 13.489 → 13.590 |
+| 159 | 1 / 67 | 8.361 → 8.069 | 12.102 → 11.767 | 13.314 → 12.629 | 12.062 → 11.739 |
+
+All four pooled weight-only comparisons improved. Quantizing activations reversed the result for expert 72 on both prompts. Experts 22 and 116 each regressed on one prompt. Only 159 improved on both, with just one sales visit. The CPU approximation uses reciprocal and SiLU arithmetic that can round differently on the GPU. The matched natural IDs validate the captured inputs. The refitted codes were scored offline.
+
+**Space-time framing.** The fixed-size refit keeps each record and its access pattern unchanged. Activation rounding can change the value of a code adjustment after the gate and up projections are combined. The four experts covered 214 of 8,176 held-out selections, so the local errors give limited information about the full model.
+
 #### How much weight did the less frequent experts carry?
 
 Each row combines eight expert outputs. Summing their recorded BF16 routing coefficients gives a different view of exposure. For each split below, the percentage is the sum for the 94 experts with fewer than 16 calibration picks divided by the sum for all experts. The group is fixed from the calibration counts.
