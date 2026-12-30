@@ -614,6 +614,24 @@ Native uploaded 10,616 records (18,828,197,888 bytes) and evicted 703. Compact u
 
 The 12 GiB host plan admitted 1,130,689,544 pinned and 21,938,184 pageable bytes for native, versus 1,121,907,720 and 27,422,728 for compact. Process peaks including file cache were 1,694,572,544 and 21,433,110,528 bytes. Neither reached the 22 GiB ceiling. The physical GPU had at least 7,770 and 7,833 MiB free respectively. Both processes confirmed retirement and released all memory claims.
 
+#### Full native decode with a narrower prefill
+
+The installed automatic native plan starts at 4,096 rows. A CPU replay of the same planner with the real model, FP8 KV, BF16 head and a 12 GiB host plan tried every integer width from 1 through 4,096 and the larger 256-row steps through 7,936. The largest width below requires all 10,240 native records **and** the 123,136-byte device routing table. It describes the decode route. Indexed prefill was off in these narrow native plans.
+
+| Device limit | Context | Native slots at 4,096 | Largest native rows with device routing | Spare bytes at that width | Largest multiple of 256 | Automatic compact rows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 GiB | 32K | 10,126 | 3,194 | 119,520 | 3,072 | 6,912 |
+| 24 GiB | 64K | 9,913 | 1,503 | 184,736 | 1,280 | 5,120 |
+| 24 GiB | 128K | 9,487 | None | — | None | Refused |
+| 25 GiB | 128K | 10,093 | 2,931 | 3,232 | 2,816 | 6,656 |
+| 26.25 GiB | 256K | 9,998 | 2,178 | 209,120 | 2,048 | 5,888 |
+
+Adding one row to the largest native width left all 10,240 records in place at 32K, 64K and 256K, but lost the routing table in each case. At 25 GiB and 128K it lost an expert slot. At 24 GiB and 128K the native plan held at most 10,003 records, even at a width of one.
+
+At 24 GiB and 128K the compact BF16 plan mapped the head and selected staging for two fixed tensors. Startup refused the first staged PLE projection. A 4,096-row compact plan still failed at 25,027 MiB and passed at 25,028 MiB with 127,328 bytes spare. The stock INT8 head with compact storage fit at 24 GiB but has a [known output difference](#output-head-admission-boundary) on the retrieval prompt. These are admission checks, with no retry applied.
+
+**Space-time framing.** A smaller workspace can eliminate expert traffic and host routing without changing the native artifact. It also splits a long prompt into more chunks. The [installed comparisons](#installed-qwen4-runtime) use the 4,096-row native baseline. The [256K compact measurement](#retrieval-at-256k) explicitly selected 5,632 rows. The CPU limits alone do not rank request times.
+
 #### Short requests and startup
 
 Two pairs used the installed release with a 24 GiB device limit, a 12 GiB host plan, 32K context, BF16 head and FP8 KV. Both banks processed each 512-token prompt in one chunk. Each process served coding first and then a fresh technical prompt with 84 output tokens. No prefix was reused. The 12 installed modules were primed and unchanged before and after every process. Native ran first in the 84-output pair and compact ran first in the 512-output pair. Every output ID matched the corresponding reference.
