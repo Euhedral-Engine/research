@@ -652,11 +652,24 @@ The installed automatic native plan starts at 4,096 rows. A CPU replay of the sa
 
 Adding one row to the largest native width left all 10,240 records in place at 32K, 64K and 256K, but lost the routing table in each case. At 25 GiB and 128K it lost an expert slot. At 24 GiB and 128K the native plan held at most 10,003 records, even at a width of one.
 
-At 24 GiB and 128K the compact BF16 plan mapped the head and selected staging for two fixed tensors. Startup refused the first staged PLE projection. A 4,096-row compact plan still failed at 25,027 MiB and passed at 25,028 MiB with 127,328 bytes spare. The stock INT8 head with compact storage fit at 24 GiB but has a [known output difference](#output-head-admission-boundary) on the retrieval prompt. These are admission checks, with no retry applied.
+At 24 GiB and 128K the original compact BF16 plan mapped the head and selected staging for two fixed tensors. Startup refused the first staged PLE projection. A 4,096-row compact plan still failed at 25,027 MiB and passed at 25,028 MiB with 127,328 bytes spare. The stock INT8 head with compact storage fit at 24 GiB but has a [known output difference](#output-head-admission-boundary) on the retrieval prompt. These are admission checks, with no retry applied.
 
-A separate CPU experiment at 24 GiB and 128K tested a different order for placing the BF16 head. The original plan had selected two PLE tensors for staging before mapping the output head. Staging was still set after the mapping and blocked startup. Placing the entire head in host memory while keeping PLE on the GPU admitted all 10,240 compact records. The embedding and head used 2,034,237,440 pinned bytes together. Automatic 6,400-row prefill cost 25,740,988,064 device bytes and 2,173,386,768 host bytes, leaving 28,815,712 device bytes and over 10 GiB of the 12 GiB host budget. Explicit 4,096 rows also fit. The planner refused 6,656 rows and the separate 24 GiB / 256K request. This is a private placement test. Device serving and the cost of reading the mapped head still need measurement.
+A separate CPU experiment at 24 GiB and 128K tested a different order for placing the BF16 head. The original plan had selected two PLE tensors for staging before mapping the output head. Staging was still set after the mapping and blocked startup. Placing the entire head in host memory while keeping PLE on the GPU admitted all 10,240 compact records. The embedding and head used 2,034,237,440 pinned bytes together. Automatic 6,400-row prefill cost 25,740,988,064 device bytes and 2,173,386,768 host bytes, leaving 28,815,712 device bytes and over 10 GiB of the 12 GiB host budget. Explicit 4,096 rows also fit. The planner refused 6,656 rows and the separate 24 GiB / 256K request. The [device comparison](#mapped-bf16-head-at-24-gib-and-128k) used the revised placement.
 
 **Space-time framing.** A smaller workspace can eliminate expert traffic and host routing without changing the native artifact. It also splits a long prompt into more chunks. The [installed comparisons](#installed-qwen4-runtime) use the 4,096-row native baseline. The [256K compact measurement](#retrieval-at-256k) explicitly selected 5,632 rows. The CPU limits alone do not rank request times.
+
+#### Mapped BF16 head at 24 GiB and 128K
+
+A local follow-up changed the placement order so that mapping the BF16 output head also frees the two PLE projections to stay on the device. A matched pair on an RTX 5090 served the same 128,000-token retrieval prompt and all 64 archived greedy outputs with FP8 KV, a 24 GiB device cap, a 12 GiB host budget and automatic prefill. Native ran first. Both processes used the same release binary, native library and 12 primed CUDA modules. Both released all tracked allocations.
+
+| Placement | Prefill rows | Experts on device | Ready (s) | Request to first token (s) | Decode (tokens/s) | Request (s) | Launch through cleanup (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native, device BF16 head | 4,096 | 9,487 slots | 7.737 | 28.637 | 25.88 | 31.072 | 38.932 |
+| Compact, mapped BF16 head | 6,400 | 10,240 records | 12.451 | 16.847 | 13.79 | 21.415 | 34.024 |
+
+The device plans charged 25,768,062,368 and 25,740,988,064 bytes, respectively. Compact includes 12,706,048 bytes beyond its base plan for addressing and execution. The host plans charged 1,152,709,648 and 2,173,386,768 bytes, including 1,130,771,464 and 2,139,108,360 pinned bytes. Process memory peaked at 5.72 and 16.94 GB including file cache, with no limit events under the 22 GiB process guard. Physical free GPU memory stayed above 7,790 MiB.
+
+**Space-time framing.** Native transferred 29,249 expert records (51,875,090,432 bytes) during the request. Compact transferred none, but it read the mapped head over the host link. The expert counters exclude those reads. The wider prefill and full bank cut launch-to-first-output time from 36.374 to 29.298 s. Slower decode reduced the saving through cleanup to 4.908 s. This single order measures the combined placement change on a short reply. It does not establish a benefit for longer answers or isolate the cost of the mapped head.
 
 #### Narrow native prefill on the device
 
