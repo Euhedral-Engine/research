@@ -876,7 +876,16 @@ A local 4,096-row candidate at `aa667570` included the merged lookahead path. Al
 
 In the private 4K pinned audit, 48.205 ms elapsed from admission to publication. Deleting the entire interval would save at most 3.52% of that request. The last part to publish spent 44.837 ms from its first to last accepted submission return. Worker entry to the first return took at most 0.060 ms, and publication to upload took 0.096 ms. The timing leaves little evidence for another setup-only optimization.
 
-Two older full-bank 32K CUDA traces measured 43.520–66.908 ms across the first and tail spans between the preceding layer-zero kernel and the first PLE upload. Those intervals represented 0.94–1.38% of their requests. Each interior span exposed under 8 µs at that boundary. At 128K on the reviewed read-lookahead head, first and tail admission-to-publication intervals together accounted for at most 0.95% of request time. All three sampled prepared successors published at least 593 ms before admission. Historical 32K decode spent 2.401 ms of a 4.742 s request waiting for late n-gram callbacks. The traces use different revisions and boundaries. Retain the existing read paths pending evidence of a larger exposed interval.
+Two older full-bank 32K CUDA traces measured 43.520–66.908 ms across the first and tail spans between the preceding layer-zero kernel and the first PLE upload. Those intervals represented 0.94–1.38% of their requests. Each interior span exposed under 8 µs at that boundary. At 128K on the reviewed read-lookahead head, first and tail admission-to-publication intervals together accounted for at most 0.95% of request time. All three sampled prepared successors published at least 593 ms before admission. Historical 32K decode spent 2.401 ms of a 4.742 s request waiting for late n-gram callbacks. The traces use different revisions and boundaries. The 32K host measurements below separate publication from the handoff to upload.
+
+A later private 32K comparison ran the same binary with observation disabled and enabled in separate whole-machine grants. Both runs used 32,612 input tokens, 128 natural outputs, four 7,936-row chunks and an 868-row tail. FP8 KV and all 10,240 resident experts stayed fixed. All 128 output IDs matched with zero expert transfers. The two requests took 4.354 and 4.064 s respectively, including 3.206 and 2.972 s to first token. One run per setting cannot establish the cost of observing the host.
+
+| Observed chunk | Read completions | Admission to final publication (ms) | Predecessor submission to final publication (ms) | Final publication to upload entry (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| First, 7,936 rows | 105,941 | 56.829 | 29.428 | 51.246 |
+| Tail, 868 rows | 13,888 | 9.345 | 3.447 | 0.009 |
+
+The first two timing columns overlap. The last part of each gather published a combined 32.875 ms after the respective predecessor submissions, 0.81% of the observed request. During the next 51.246 ms on the first chunk, all eight parts had already published. Reducing their read time alone would not explain that interval. The markers run on the host and cannot establish how much GPU work overlapped either interval. Keep the current transport.
 
 ### Precomputed GDN inverse norms
 
