@@ -1125,6 +1125,20 @@ The vendor BF16 readout with the same NVFP4 weights gave 0.97831 nats against na
 
 A separate route trace on the 33-token arithmetic control shows how an attention change can affect later work. Switching only the vendor readout between BF16 and packed FP8 preserved all selected expert sets in layers 0–2. The first QSA layer, layer 3, changed the set at three of 33 positions. Across all 40 layers, 789 of 1,320 sets differed. Appending one forced token under the same packed policy preserved every original ordered expert ID and routing coefficient. The Spanish runs did not record equivalent per-layer routes. These controls cannot identify the first differing operator on that input.
 
+#### Which weights differ between the checkpoints?
+
+The [original BF16 model](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8) and [NVIDIA export](https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4/tree/00b1f612ea8c24739c2fc38d010d92ce54349e22) differ in two parts of the text model. An offline check verified all 33 original shards and four NVIDIA shards against their respective SHA-256 inventories. The tokenizer files and text configurations matched. The comparison excludes vision and multi-token prediction, which were inactive in these requests.
+
+| Text weights and buffers | Original bytes | NVIDIA bytes | Observation |
+| --- | ---: | ---: | --- |
+| Common tensors | 5,650,704,920 | 5,650,704,920 | All 894 matched byte for byte, including the embedding, output head, shared experts and routers |
+| Routed experts | 64,424,509,440 | 18,119,639,040 | Packed BF16 projections versus separate NVFP4 projections and scales |
+| PLE n-gram tables | 40,960,917,504 | 20,480,458,756 | 128 BF16 shards versus 128 E4M3 shards and one FP32 scale |
+
+The four longest input histories contain 205 tokens in total, ending just before the last target in each case. All 3,280 ordered n-gram lookups matched across checkpoints. After deduplication, all 2,120 rows differed in at least one element. The NVIDIA reference multiplies by 0.005126953125 in FP32 and rounds to BF16. Of the 271,360 values, 253,811 differed from the originals. The root mean square error was 0.006582, or 2.643% of the original root mean square magnitude. The largest absolute error was 0.0390625. These statistics give each distinct row equal weight.
+
+**Space-time framing.** Only 542,720 bytes of original n-gram values were needed for these prefixes. Holding the row addresses fixed permits a direct check of table precision with the same expert operators. A comparison between the two released checkpoints alone also changes the routed experts and their arithmetic.
+
 ### Wide prompt boundaries
 
 The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-row page to split 7,937 tokens into 7,680 + 257. It preserved the original singleton for 8,193 tokens as 7,936 + 256 + 1. Both eight-token continuations matched the corresponding 4,096-row controls with FP8 KV and with the then-default NVFP4 KV. The current package defaults to FP8 KV. FP8 used preloaded banks. NVFP4 loaded 9,518 records during the first request and nine during the second at both widths.
