@@ -843,6 +843,13 @@ The reviewed candidate defaults to isolated requests. Setting `prefix-cache.flas
 
 A device test on `7ba02818` used complete chat turns and changed a single digit in the user message after the saved prefix. The fresh reply to `1+1` was `2`. Both fresh and restored replies to `1+2` were `3`. All three ended with the same stop token. At 259 of 522 prompt tokens, the run copied a nonempty raw QSA tail, confirmed one capture and one restore of that tail and credited precisely 259 tokens in both live and final usage on the edit. Cancellation, recovery after failed preparation, and a second server on the same runtime passed their controls. This checks generation through the actual server backend. It does not measure HTTP latency.
 
+| First cut | Prompt tokens | Shared tokens on edit, live and final | Minimum free GPU memory (MiB) |
+| --- | ---: | ---: | ---: |
+| Explicit 259 | 522 | 259 | 8,489 |
+| Explicit 4,096 | 4,113 | 4,096 | 7,755 |
+
+Each run used the same test binary, model generation and stop rule. The 4,096-row case restored the checkpoint and processed the remaining 17 tokens. The different cold answers guard against a false pass where the server always returns the earlier answer.
+
 An earlier fixture overwrote a chat delimiter and reached an unexpected output control token on the ordinary edited request. A labeled repeat localized the failure before the edited restore. The corrected fixture preserves the response filter and requires the edited answer to differ.
 
 ### One-span n-gram read lookahead
