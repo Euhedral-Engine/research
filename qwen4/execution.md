@@ -716,7 +716,7 @@ All three builds used a 7,704-slot bank at 20 GiB. Each reproduced both archived
 | First | 10,704 | 2.928 | 31.80 | 6.922 |
 | Second | 4,819 | 1.733 | 26.61 | 6.506 |
 
-The second request reached its first token sooner but decoded more slowly. Whole-request transfer counts alone cannot explain the decode rate. Separate prompt and decode transfers in the next comparison.
+The second request reached its first token sooner but decoded more slowly. Whole-request transfer counts alone cannot explain the decode rate. The [host RAM comparison](#how-much-expert-traffic-can-host-ram-absorb) separates prefill and decode on an earlier build.
 
 The follow-up at `58fd52b3` also matched both archived outputs and the same transfer counts. Its first and second requests took 7.383 and 5.519 s at 28.63 and 33.24 decode tokens/s respectively. The order of the decode rates reversed between builds. These checks establish correct fallback behavior under memory pressure.
 
@@ -730,6 +730,23 @@ At 20 GiB, both 32K scratch arms used FP8 KV, a 4,096-row workspace, 7,704 slots
 | Shared pack and indexed gate/up | 15.273 | 20.170 | 12.979 | 17.830 | 44,107 / 35,218 |
 
 The two arms issued the same number of expert requests. Indexed packing had 68 more cold and 118 more repeat prefill fills and evictions, plus three and one more during decode. The descriptive prefill difference was under 1% in each phase. The transfer counters measure device expert-cache fills. Hold the ordered fetch, arrival, lease release, and eviction sequence fixed on both arms before attributing a partial-bank timing change to packing.
+
+#### How much expert traffic can host RAM absorb?
+
+A separate 3,964 + 128 screen on `2573887a` used one instrumented executable. Both processes had 7,704 device slots at 20 GiB, FP8 KV, a 4,096-row workspace and file-backed n-grams. Each ran two fresh sequences with no prompt reuse. All four continuations matched at every token. The first sequence started with empty expert caches. The operating system could cache files in both arms.
+
+Space-time framing — A host hit supplies the same record to the pinned transfer buffer. It avoids a file read while leaving GPU placement, transfer volume and miss handling intact.
+
+| Host cap and expert tier | Request | Prefill file reads | Decode file reads | RAM hits in prefill / decode | GPU fills | TTFT (s) | Decode tokens/s | Request (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 12 GiB, file only | First | 9,392 | 1,312 | 0 / 0 | 10,704 | 2.878 | 24.60 | 8.040 |
+| 16 GiB, 9,097 RAM slots | First | 9,392 | 116 | 0 / 1,196 | 10,704 | 3.061 | 26.86 | 7.789 |
+| 12 GiB, file only | Repeat | 4,799 | 20 | 0 / 0 | 4,819 | 1.702 | 21.52 | 7.603 |
+| 16 GiB, 9,097 RAM slots | Repeat | 196 | 0 | 4,603 / 20 | 4,819 | 0.954 | 22.46 | 6.608 |
+
+The RAM tier delayed the first token by 183 ms on the initial request. From output 56 onward it stayed ahead and finished 251 ms earlier. On the repeat it saved 748 ms to the first token and 996 ms through completion. Process-group peak memory was 2.25 and 17.06 GiB under identical 22 GiB limits. Compilation cache state differed at startup, so this single pair describes the requests only.
+
+The repeat already avoided all expert file reads during decode with 9,097 RAM slots. Covering all 10,240 records would add 1.89 GiB of payload. The remaining 196 prefill reads requested 331.52 MiB in total. Preloading the whole bank would also move work to startup. Count that cost separately before selecting full residency.
 
 #### Which expert reads can previous routes predict?
 
