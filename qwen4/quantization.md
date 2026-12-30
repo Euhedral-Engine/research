@@ -522,6 +522,8 @@ An independent offline comparison inverted all 10,240 records and recovered both
 
 A separate GPU check used eight layer-zero experts split across two resized pools. It reconstructed all 1,572,864 native scale bytes and rejected an incorrect directory extent. This direct kernel check bypassed the serving launcher. Installed startup, request parity and rollback still need qualification.
 
+#### Private startup and serving measurements
+
 A private overlay connected compact preflight to the native Flash startup chain. CPU tests bound the complete 10,240-entry directory and its certificates to the opened source artifact, refused a wrong descriptor and spool, and exercised the real planner and memory account. The two constrained profiles selected 6,912 and 6,656 rows with 25,740,025,664 and 26,815,323,968 charged device bytes, respectively. The account returned to zero after release. The preflight stops before allocating or publishing expert pools. The first live control started and closed the native partial-bank model at 24 GiB and 32K with 10,126 expert slots and 4,096 prefill rows. The live compact arm bound the authorized spool, admitted and released 25,740,025,664 device bytes at 6,912 rows, and stopped before allocating expert pools. The wrong spool reached the custody check and was refused. Both refusals delivered no model, and all three processes closed with zero tracked device bytes.
 
 A separate live Flash startup probe exercised the asynchronous compact publisher. It kept the full 24 GiB placement reservation, physically allocated 17,293,238,528 bytes for the compact resources, and confirmed 1,281 markers covering all 10,240 records and 17,288,704,000 body bytes. The final marker covered directory and proof readback and seven complete sampled records. All comparisons passed. The guarded process took 49.131 s and released all tracked device bytes. The probe published the compact bank and stopped before loading the fixed-weight arenas or delivering a model.
@@ -691,6 +693,20 @@ Each row below pools the squared errors of routed expert contributions relative 
 Expert 116 supplied 46 of 57 layer-zero contributions. Its error fell from 8.472% native to 6.454% combined. Expert 93 went from 9.099% to 10.416%. All four deeper records lost to W56 gate/up alone. The down projections in that comparison used calibration activations from a different gate and up path.
 
 A second pass refit the six W48 down projections on the actual W56 SwiGLU activations from the calibration split. It used 87 calibration contributions in layer zero and 12 per expert in the deeper layers. All 89 held-out inputs, routing weights, reference energies and earlier scores stayed fixed. The refit reduced error for each expert, but only expert 116 beat native at 6.365%. Expert 93 reached 10.228%. The four deeper experts ranged from 15.500% to 17.796%, each worse than W56 alone. Keep native experts. Refitting down alone does too little to justify a full conversion at this stride. The screen measures local arithmetic and leaves full-model quality and runtime admission untested.
+
+### Mixed bank capacity at 20 GiB
+
+The 5,120 W56 and 5,120 W64 split keeps native down projections. Its projected 16,231,956,480 bytes save 1,840 MiB relative to native, yet exceed the [BF16 budget](#the-20-gib-test-case) by 2,449.52 MiB before directory changes or scratch. Even with all five proposed fixed-weight cuts the shortfall is 310.59 MiB. Encoding the entire split cannot qualify it for this placement.
+
+A smaller baseline would have to change both projections. Extrapolating the six [combined records](#combined-gateup-and-down-records) to all 10,240 keys uses 13,589,544,960 bytes. Keep the existing 123,136-byte address table in the plan and add the measured 10,240 format bytes and 256 bytes of bounds. That leaves 73,889,280 bytes for larger records and any new buffers. Each column below spends that allowance on one kind of exception.
+
+| Extra workspace | Maximum native exceptions | Maximum W56 gate/up with native down | Maximum W64 gate/up with native down |
+| ---: | ---: | ---: | ---: |
+| 0 MiB | 165 | 383 | 228 |
+| 64 MiB | 15 | 35 | 20 |
+| 128 MiB | Base bank exceeds cap | Base bank exceeds cap | Base bank exceeds cap |
+
+Each upgrade costs 446,464, 192,512 or 323,584 bytes, respectively. With 64 MiB of additional workspace the native exceptions could cover at most 0.15% of keys. These upper bounds assume that the directory can represent the combined format and exclude any additional pool rounding or simultaneous staging. Five of the six sampled combined records lost to native after refitting down. Those records were selected for coverage and cannot estimate how many exceptions the full model would require. Keep native experts for serving.
 
 ## Split prefill check
 
