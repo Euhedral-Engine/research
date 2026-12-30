@@ -621,11 +621,16 @@ The checks used FP8 KV and a 4 GiB checkpoint cap with sharing enabled. The two 
 
 ##### Restoring a prompt at the automatic width
 
-A device-backed server test at `9c02c65c` left prefill on `auto` and enabled sharing for one server and model lifetime. With the compact bank, a mapped BF16 head, a 24 GiB device budget and 128K context, the server chose 5,888 rows. That matched the index calculation above and the [earlier explicit setting](execution.md#prompt-reuse-with-a-mapped-bf16-head). The 256 MiB cap admitted a checkpoint of 132,366,336 device bytes and 64,832 host bytes. Total admission was 25,759,026,848 device bytes and 2,170,709,328 host bytes.
+Two RTX 5090 server tests at `9c02c65c` left prefill on `auto` and enabled sharing for one server and model lifetime. The planner chose the predicted widths for both banks. The compact run used a mapped BF16 head at 24 GiB and matched the [earlier explicit setting](execution.md#prompt-reuse-with-a-mapped-bf16-head). The native run used the 26,485,571,232-byte limit above and kept all 10,240 experts on the device. Neither plan reserved host expert slots.
 
-Changing a digit in the final 17 tokens of the 5,905-token chat changed the answer from `2` to `3`. The restored and fresh edits agreed through EOS. The restored edit received 5,888 cached tokens during generation and at completion. Two hits restored 11,776 tokens in total. The independent scope received no credit, and shutdown released all claims. The 12 original compiled modules retained their hashes and 12 more appeared during the run. These checks establish admission and response correctness. They do not measure warm startup or cancellation during a copy.
+| Bank and context | Cached / prompt tokens | Checkpoint device bytes | Checkpoint host bytes | Total device bytes | Total host bytes | Device bytes left |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact, 128K | 5,888 / 5,905 | 132,366,336 | 64,832 | 25,759,026,848 | 2,170,709,328 | 10,776,928 |
+| Full native, 32K | 5,632 / 5,649 | 129,417,216 | 43,328 | 26,443,497,120 | 1,180,757,072 | 42,074,112 |
 
-**Space-time framing.** Reserving the checkpoint during automatic sizing let the server reuse the first 5,888 rows and recompute only the 17-token suffix. The plan left 10,776,928 device bytes beyond the reserve. A different answer on the unedited prompt checks that reuse preserved the new input.
+Changing one digit in the final 17 tokens changed the answer from `2` to `3` in each run. The restored and fresh edits agreed through EOS. Live and final usage both credited the full first chunk on the restored edit. Each run recorded three captures, five lookups and two hits, totaling 11,776 tokens restored with the compact bank and 11,264 with native. The independent scope received no credit, and shutdown released all claims.
+
+**Space-time framing.** Reserving the checkpoint while sizing prefill left only the 17-token suffix to recompute in both cases. The different answer on the unedited prompt checks that reuse preserved the edit. The compact run kept the original 12 compiled modules and added 12. All 24 remained byte-identical through the native run. These checks cover admission and response correctness. Startup times are incomparable across these cache states.
 
 #### Installed Qwen4 runtime
 
