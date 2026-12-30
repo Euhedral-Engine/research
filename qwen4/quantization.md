@@ -646,8 +646,14 @@ The first installed native control used 3,072-row prefill at 24 GiB and 32K. The
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 24 GiB / 32K | Native | 3,072 | 10.302 | 8.200 | 120.67 | 9.253 | 19.664 |
 | 24 GiB / 32K | Compact | 6,912 | 9.497 | 4.123 | 109.66 | 5.281 | 14.879 |
+| 24 GiB / 64K | Native | 1,280 | 10.647 | 25.514 | 117.01 | 26.599 | 37.362 |
+| 24 GiB / 64K | Compact | 5,120 | 10.772 | 8.300 | 110.16 | 9.452 | 20.348 |
+| 25 GiB / 128K | Native | 2,816 | 9.672 | 32.713 | 115.80 | 33.257 | 43.045 |
+| 25 GiB / 128K | Compact | 6,656 | 11.213 | 17.599 | 107.46 | 18.185 | 29.524 |
 
-**Space-time framing.** Both banks were fully resident. Native decoded faster, while the wider compact prefill saved 4.077 s to first output and 3.972 s on the request. These are separate fresh-process observations using the same engine revision and primed module cache, with the earlier compact runs as controls. The largest admissible native width is a capacity bound. This comparison chose multiples of 256 below that bound.
+At 64K and 128K the narrower native widths split the prompts into 50 and 46 chunks, respectively. All 128 and 64 output IDs matched. Both runs kept device routing with zero request-time expert transfers and released every claim. Minimum free GPU memory was 7,724 and 6,737 MiB. The two processes used the same executable.
+
+**Space-time framing.** With both banks resident, native decoded faster in all three profiles. Wider compact prefill saved 4.077, 17.214 and 15.115 s to first output. At 64K the 1,280-row native request took 7.673 s longer than even the 4,096-row partial native control, despite avoiding 10,616 uploads. These are separate fresh-process observations using the same engine revision and primed module cache, with the earlier compact runs as controls. At the observed decode rates, even extending these prompts to the context limit would save less than 0.14, 1.16 and 2.07 s after first output with native. This simple estimate assumes constant decode rates and ignores early stops. The largest admissible native width is a capacity bound. This comparison chose multiples of 256 below that bound.
 
 #### Short requests and startup
 
