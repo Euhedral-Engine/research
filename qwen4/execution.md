@@ -919,6 +919,14 @@ Each run used the same test binary, model generation and stop rule. Both the 4,0
 
 An earlier fixture overwrote a chat delimiter and reached an unexpected output control token on the ordinary edited request. A labeled repeat localized the failure before the edited restore. The corrected fixture preserves the response filter and requires the edited answer to differ.
 
+#### Prompt reuse with a compact bank
+
+A private test of the same server path at `7ba02818` used the matching installed CUDA package, the lossless companion, FP8 KV and a 24 GiB device budget at 32K context capacity. The explicit 6,400-row first cut made space for [both allocations](quantization.md#optional-expert-companion). The server uploaded 17,288,704,000 bytes for all 10,240 experts, with zero host expert slots. The checkpoint used 138,264,576 device bytes and 66,880 host bytes. The total plan admitted 25,763,786,400 device bytes and 1,156,253,008 host bytes, leaving 6,017,376 device bytes beyond reserves.
+
+The 6,417-token prompt changed one digit after the checkpoint. A fresh original request returned `2`, and the fresh and restored edits both returned `3` followed by EOS. The restored request reported 6,400 cached tokens live and at completion. Across the test, three captures and five lookups yielded two hits and 12,800 restored tokens. The server retired all claims before shutdown.
+
+**Space-time framing.** Saving one full cut leaves a 17-token tail to compute for the edit. In this correctness process the ordinary edit took 1,177.338 ms from submission through response and the restored edit took 92.971 ms. These single observations used a primed module cache. An earlier fixture selected an older native package lacking the compact prefill source and failed before admission. The retry kept the test executable unchanged and verified the complete installed package before launch.
+
 ### One-span n-gram read lookahead
 
 The current Flash owner admits each prefill quantum after predecessor retirement. The n-gram ID calculation and file gather run inside the admitted graph. For a mapped-file prefill, a request already owns the next immutable prompt span and the two preceding token IDs. Those inputs determine the next gather without reading or changing device sequence state. The CPU proof prepares one following span after current gather publication. Each part can retire independently, and the actual next quantum can consume the complete loans only after the predecessor commits and the request, partition, and prior-token context match. Cancellation and a failed predecessor drain accepted work without publishing an eligible gather. The proof used the current pure n-gram calculation and distinct planner with synthetic completion. The actual owner advance and retirement hooks passed 28 CPU tests, including refusal of a late preparation from the previous request. The live graph needs a gate for partial readiness to prevent duplicate reads.

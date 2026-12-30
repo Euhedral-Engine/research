@@ -546,9 +546,11 @@ Neither maximum-width placement has room for that checkpoint at the stated cap. 
 | Projected compact placement | Explicit prefill rows | Available device bytes | Checkpoint bytes | Bytes left |
 | --- | ---: | ---: | ---: | ---: |
 | 24 GiB at 32K | 6,400 | 144,281,952 | 138,264,576 | 6,017,376 |
+| 24 GiB at 64K | 4,608 | 166,900,064 | 117,620,736 | 49,279,328 |
 | 25 GiB at 128K | 6,144 | 142,602,592 | 135,315,456 | 7,287,136 |
+| 26.25 GiB at 256K | 5,376 | 146,157,920 | 126,468,096 | 19,689,824 |
 
-These projections use the real model index and include the 700 MiB GPU reserve and the compact directory and scratch allocations. The host checkpoint adds at most 68,928 bytes in these cases. A smaller prefill can change the number of chunks needed for an uncached request. Physical admission still needs a combined run.
+These projections use the real model index and include the 700 MiB GPU reserve and the compact directory and scratch allocations. The checkpoint uses 64,536,576 device bytes plus 11,520 per saved row at these page boundaries. At 64K the starting width was 5,120 rows. At 256K the estimated maximum was 5,888, one 256-row page above the explicit retrieval run. The 64K and 256K plans with one page removed still fall short by 10,833,568 and 40,423,072 bytes respectively. The [combined 32K server check](execution.md#prompt-reuse-with-a-compact-bank) confirmed the first row. Narrowing prefill can add chunks to an uncached request.
 
 #### Installed Qwen4 runtime
 
