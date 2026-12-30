@@ -576,6 +576,17 @@ Native rollback at 128K matched all 64 IDs, used 10,093 slots and loaded 10,436 
 
 Both 128K arms started with the same 12 installed modules. Compact took 4.294 s longer to become ready and saved 13.183 s on the request (42.0%) and 8.880 s through cleanup. This single pair compares the placements each bank can achieve at 25 GiB. It includes different chunk widths and routing paths.
 
+A separate 64K release driver used the same engine revision and installed backend. Both processes used a 24 GiB device budget, the same 12 primed modules and automatic prefill. The native run came first. Both returned the 128 reference IDs after 63,362 prompt tokens.
+
+| Bank | Resident experts | Rows | Kernel load (s) | Ready (s) | First token (s) | Decode (tokens/s) | Request (s) | Start to cleanup (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native | 9,913 | 4,096 | 1.14 | 6.878 | 13.989 | 25.72 | 18.926 | 25.938 |
+| Compact | 10,240 | 5,120 | 1.72 | 10.772 | 8.300 | 110.16 | 9.452 | 20.348 |
+
+Native uploaded 10,616 records (18,828,197,888 bytes) and evicted 703. Compact uploaded the bank in 3.49 s before readiness and transferred no experts during the request. Readiness took 3.894 s longer. The request saved 9.474 s (50.1%) and startup through cleanup saved 5.590 s (21.6%). As in the other pairs, widths and routing differed. Each process ran once.
+
+The 12 GiB host plan admitted 1,130,689,544 pinned and 21,938,184 pageable bytes for native, versus 1,121,907,720 and 27,422,728 for compact. Process peaks including file cache were 1,694,572,544 and 21,433,110,528 bytes. Neither reached the 22 GiB ceiling. The physical GPU had at least 7,770 and 7,833 MiB free respectively. Both processes confirmed retirement and released all memory claims.
+
 #### Matching scores and recovering after cancellation
 
 A separate release driver used the same installed backend and engine revision. Both banks held all 10,240 experts. Native used a 25 GiB device budget and compact used 24 GiB. Both used a BF16 head, FP8 KV and an explicit 6,912-row width. Four full chunks and 4,964 final rows covered the 32,612-token retrieval prompt.
