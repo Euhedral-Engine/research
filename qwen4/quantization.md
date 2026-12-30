@@ -952,6 +952,23 @@ The same-format controls encoded each original BF16 projection with the [GGML re
 
 **Space-time framing.** Layer-specific strides save 1,652 MiB of padding for IQ3_XXS. A 32-byte descriptor for each layer would fit in one 4 KiB allocation. Loading these records still requires support for their actual formats and access patterns. On the four sampled experts the two IQ3 releases were byte-identical across all 12 projections. Both beat the 1,327,104-byte refit trellis control (17.286%) and trailed the 1,773,568-byte native control (12.145%) on every expert. The smaller IQ3_XXS bank leaves 964 MiB more room than IQ3_S, but the two allocations differ on 22 of 40 layers, none in this sample. This pilot establishes neither whole-model quality nor serving speed.
 
+#### IQ3 layers with different formats
+
+The first four records could not distinguish the two best IQ3 releases. A second screen froze three experts from the 22 layers where the published formats differ. Selection used route frequency on 384 development steps. A separate technical conversation diverged from that input at token index 479 and from the earlier coding input at index 16. The comparison uses only the 511 singleton decode inputs following the 512-token prompt. Independence here refers to local selection and previous evaluation. Upstream calibration data overlap is unknown.
+
+An instrumented RTX 5090 run reproduced all 512 archived natural outputs with a BF16 head and FP8 KV. Each of 1,533 observed layer and position pairs retained its 2,048-word BF16 input, eight ordered expert IDs and eight BF16 routing coefficients. The chosen experts ran 795 times across 447 positions. A CPU replay used the same operands for all weights. The native column decodes the native weight values and does not include the serving kernel's activation quantization.
+
+| Changed planes | Layer / expert | Contributions | IQ3_XXS bytes | IQ3_S bytes | Native error | IQ3_XXS error | IQ3_S error |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gate and up | 6 / 61 | 315 | 1,122,304 | 1,351,680 | 11.629% | 24.393% | 17.336% |
+| Down | 35 / 58 | 367 | 1,236,992 | 1,302,528 | 13.276% | 27.978% | 22.228% |
+| All three | 10 / 6 | 113 | 1,073,152 | 1,351,680 | 11.592% | 27.721% | 17.669% |
+| Pooled | Three records | 795 | — | — | 13.204% | 27.835% | 22.026% |
+
+The two releases had byte-identical down weights at layer 6 and byte-identical gate and up weights at layer 35. Starting with the layer 10 IQ3_XXS record, replacing only gate and up with IQ3_S reduced the error to 21.815%. Replacing only down reduced it to 24.568%. Replacing all three reached 17.669%. IQ3_S had lower squared output error than IQ3_XXS on every selected contribution. Layer 35 accounted for 95.36% of the reference energy, so its result dominates the pooled relative L2.
+
+**Space-time framing.** The smaller release saves 964 MiB across all 40 layers at a clear cost on these three records. Preserve IQ3_S as the stronger local quality control where its 518.476 MiB of unused capacity covers any new overhead. Neither release fits a common maximum stride. The comparison measures weight error on one conversation and leaves the model's downstream behavior and device cost unmeasured.
+
 ### Mixed bank capacity at 20 GiB
 
 The 5,120 W56 and 5,120 W64 split keeps native down projections. Its projected 16,231,956,480 bytes save 1,840 MiB relative to native, yet exceed the [BF16 budget](#the-20-gib-test-case) by 2,449.52 MiB before directory changes or scratch. Even with all five proposed fixed-weight cuts the shortfall is 310.59 MiB. Encoding the entire split cannot qualify it for this placement.
@@ -1048,6 +1065,18 @@ KL and negative log likelihood (NLL) use natural logs over all 248,320 scores. P
 On the first JSON step all three paths favored a Markdown fence. The requested JSON opening `{"` had probabilities of 43.78%, 0.669% and 0.091% under the vendor BF16 readout, vendor packed and native paths. The ten matching top choices on this forced trajectory cannot establish schema compliance. On the third Spanish step, packed and native both preferred “pública”. The probability of “presta” was 36.45% on packed, while native placed it outside the top three.
 
 **Space-time framing.** Each vendor evaluation rebuilt the entire prefix. Native added one token to existing state. The packed-to-native comparison includes both the execution schedule and the implementation of attention and recurrent updates. A shared top choice can hide substantial probability changes. Use the full score rows alongside natural generation when evaluating a new configuration.
+
+#### Recomputing each native prefix
+
+One more RTX 5090 run rebuilt each of the 41 native prefixes as a fresh prompt. The requests consumed 2,088 tokens in total. All three first score rows matched the original native captures bit for bit, as expected before any continuation. The first offline reducer had treated raw BF16 words as integer scores. A corrected reducer widened them to FP32 before arithmetic and compared the raw words directly for equality. Direct byte checks and independent recomputation confirmed the corrected result using the same device captures.
+
+| Reference → candidate | Same top token | Mean KL | Maximum KL | Mean change in teacher NLL |
+| --- | ---: | ---: | ---: | ---: |
+| Vendor packed → native recomputed | 37/41 | 0.09751 | 1.22671 | +0.02189 |
+| Native recomputed → native incremental | 38/41 | 0.03544 | 0.25430 | −0.01350 |
+| Vendor packed → native incremental | 36/41 | 0.09552 | 1.26165 | +0.00839 |
+
+**Space-time framing.** Rebuilding the prefix changes matrix shapes and uses prefill arithmetic throughout. At zero-based Spanish position 44, packed-to-native KL stayed at 1.22671 nats with recomputation, compared with 1.26165 for incremental decode. Native recomputed-to-incremental KL there was 0.04346. At position 52 that last comparison peaked at 0.25430, with token 25 leading after recomputation and 11 leading with incremental decode. Incremental execution changes the result on some prefixes. It cannot account for most of the cross-engine gap at position 44. The comparisons use the same quantized checkpoint throughout.
 
 ### Wide prompt boundaries
 
