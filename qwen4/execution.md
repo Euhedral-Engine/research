@@ -1475,6 +1475,22 @@ A separate control kept the native draft loaded after the same live 512-output c
 
 In a separate timing run, idle took 760.760 ms at 127.74 tokens/s with 649.709 ms of target work. This was within 1.72 ms of the faster ordinary repeat. The two earlier live measurements finished 43.353 and 40.848 ms sooner and stayed ahead of idle from output 18. This compares one idle run with the two prior live runs using the same target engine and an extended driver for the idle control. It gives no paired estimate of run-to-run variation.
 
+#### A fresh technical turn after coding
+
+The next test changed the second request. After 512 coding outputs it admitted a different 512-token technical prompt for 84 outputs, without reusing a prefix. Both paths matched the technical IDs, all 84 committed BF16 score hashes in the diagnostic run and 141 final state regions. The resident draft rewound before the technical prompt. It accepted 36 of 47 proposals and required 11 repairs. The timed run followed the same proposal and repair sequence with diagnostic copies disabled.
+
+| Ordinary first | Ordinary | Resident one-draft |
+| --- | ---: | ---: |
+| Initial coding request (s) | 4.133 | 5.400 |
+| Technical prefill (ms) | 108.966 | 125.768 |
+| Technical target work (ms) | 648.335 | 621.095 |
+| Technical proposals (ms) | 0 | 186.303 |
+| Technical decode (tokens/s) | 128.00 | 102.77 |
+| Technical admission to response (ms) | 757.388 | 933.394 |
+| Startup to second response (s) | 46.508 | 54.713 |
+
+**Space-time framing.** The resident verifier saved 27.240 ms of target work. Its first proposal took 3.272 ms after rewinding and the next 46 together took 183.031 ms. Including prefill and admission, only 0.219 ms per proposal was available for parity. Each took 3.964 ms on average. The request finished 176.006 ms later. The resident process also ran the initial coding request more slowly than the two earlier resident processes. This first order alone cannot separate run variation from a prompt effect.
+
 #### One and two proposals on the same coding positions
 
 A fresh one-draft audit and a separate archived two-draft audit used the same 512-token coding prompt. Both reached committed frontier 594 exactly. This gives 82 common target rows (positions 512–593), before the shorter run's final singleton. Their 26,240 committed expert IDs matched in order across all 40 layers. The selected tokens and full BF16 score hashes matched the ordinary reference. The one-draft run also matched the final 141 logical state regions at frontier 595.
