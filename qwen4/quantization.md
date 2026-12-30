@@ -1027,6 +1027,28 @@ The two packed vendor rows and both native rows individually reproduced their re
 
 **Space-time framing.** Recomputing the full prefix avoids incremental cache ownership but changes the operation shapes. Separating that choice from the attention readout and the checkpoint makes it possible to test each source of drift. Both BF16 and packed readouts here still use quantized weights. The [original BF16 checkpoint](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8) requires its own reference.
 
+#### Three new forced continuations
+
+Three authored conversations fixed both the user messages and teacher continuations before capturing any candidate scores. The 41 next-token positions include each final stop token. The earlier arithmetic check is excluded. The native and NVIDIA reference runs used identical input IDs, a common tokenizer and reasoning disabled. At step *i*, the model consumes the prompt and the first *i* teacher tokens, then scores the next teacher token. It never sees that token in its input. Results pool positions, giving longer replies more weight.
+
+| Reference → candidate, both using NVFP4 weights | Same top token | Mean KL | Median KL | p95 KL | p99 KL | Maximum KL | Mean change in teacher NLL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vendor BF16 readout → vendor packed | 38/41 | 0.09339 | 0.00647 | 0.32173 | 1.13919 | 1.51062 | +0.04724 |
+| Vendor packed → native | 36/41 | 0.09552 | 0.02654 | 0.27568 | 0.87707 | 1.26165 | +0.00839 |
+| Vendor BF16 readout → native | 37/41 | 0.14308 | 0.03843 | 0.32892 | 1.78169 | 2.38119 | +0.05563 |
+
+KL and negative log likelihood (NLL) use natural logs over all 248,320 scores. Positive NLL change means the candidate assigned less probability to the teacher on average in log space. Percentiles interpolate between ordered observations. The teacher is a fixed continuation, one of many possible responses. With three conversations, these are diagnostic measurements.
+
+| Vendor packed → native | Prompt tokens | Same top token | Mean KL | Maximum KL | Mean change in teacher NLL |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Thermal expansion | 46 | 10/13 | 0.06279 | 0.30020 | −0.24622 |
+| Spanish prose | 43 | 16/18 | 0.16201 | 1.26165 | +0.06898 |
+| Compact JSON | 44 | 10/10 | 0.01838 | 0.17524 | +0.23030 |
+
+On the first JSON step all three paths favored a Markdown fence. The requested JSON opening `{"` had probabilities of 43.78%, 0.669% and 0.091% under the vendor BF16 readout, vendor packed and native paths. The ten matching top choices on this forced trajectory cannot establish schema compliance. On the third Spanish step, packed and native both preferred “pública”. The probability of “presta” was 36.45% on packed, while native placed it outside the top three.
+
+**Space-time framing.** Each vendor evaluation rebuilt the entire prefix. Native added one token to existing state. The packed-to-native comparison includes both the execution schedule and the implementation of attention and recurrent updates. A shared top choice can hide substantial probability changes. Use the full score rows alongside natural generation when evaluating a new configuration.
+
 ### Wide prompt boundaries
 
 The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-row page to split 7,937 tokens into 7,680 + 257. It preserved the original singleton for 8,193 tokens as 7,936 + 256 + 1. Both eight-token continuations matched the corresponding 4,096-row controls with FP8 KV and with the then-default NVFP4 KV. The current package defaults to FP8 KV. FP8 used preloaded banks. NVFP4 loaded 9,518 records during the first request and nine during the second at both widths.
