@@ -1310,6 +1310,22 @@ For each run, subtract all 37 measured proposal intervals from the DFlash2 reque
 
 **Space-time framing.** Moving draft setup into startup can remove a long first-call delay. Even the fastest later call in each run exceeded its budget. To change this result, the draft needs to commit more tokens per call, spend less time on the critical path or reduce the other work. Actual warm repeats and other inputs can have different costs.
 
+#### One and two proposals on the same coding positions
+
+A fresh one-draft audit and a separate archived two-draft audit used the same 512-token coding prompt. Both reached committed frontier 594 exactly. This gives 82 common target rows (positions 512–593), before the shorter run's final singleton. Their 26,240 committed expert IDs matched in order across all 40 layers. The selected tokens and full BF16 score hashes matched the ordinary reference. The one-draft run also matched the final 141 logical state regions at frontier 595.
+
+For each attempt and layer, count each distinct expert once. A record demanded by both a kept and a discarded row counts under kept. A record used only by discarded rows counts under discarded. Repeated records across attempts count each time.
+
+| Native proposals | Attempts | Target rows evaluated | Picks before sharing | Distinct on kept rows | Extra from discarded rows | Total records | MiB per committed row |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 82 | 82 | 26,240 | 26,240 | 0 | 26,240 | 541.25 |
+| 1 | 43 | 86 | 27,520 | 20,723 | 793 | 21,516 | 443.81 |
+| 2 | 33 | 99 | 31,680 | 18,601 | 3,010 | 21,611 | 445.77 |
+
+One proposal kept both rows 39 times and repaired four attempts. Two proposals kept three rows 20 times, two rows nine times and one row four times. The second proposal eliminated 2,122 records from the retained sets but added 2,217 records on discarded rows. The net cost was 95 more records, or 168,488,960 bytes at 1,773,568 bytes per record. The ranking differs from the 512-output run.
+
+**Space-time framing.** Two proposals needed ten fewer submissions, yet required slightly more distinct record bytes after accounting for rejection on these positions. These are logical byte counts. They assume perfect sharing within an attempt and exclude draft weights, device cache effects and launch costs. The two diagnostics used separate executables and supply no paired speed measurement.
+
 ### Recorded one-proposal verifier schedule
 
 The archived 512-output fixture has 511 causally aligned recorded proposals. Replaying acceptance on CPU gives 214 accepts, 82 rejects and one terminal step. A minimal four-output script rejects at position 512 and then accepts at 513, followed by an ordinary forced step to expose state drift. An intentionally shifted proposal sequence failed the alignment check. The four-output resident witness also passed on the RTX 5090. It kept all 10,240 experts resident, ran both rows through an independently checked device route, and used the existing host repair transaction. Five paired-versus-serial logit rows matched byte for byte, including the discarded proposal and the subsequent ordinary continuation. Live GDN, PLE, logical QSA, FP8 KV, and sequence frontiers matched at all four checked positions. The run took 39.484 s including startup and teardown, kept at least 7,125 MiB free and peaked at 45.47 °C. The witness ran the per-row expert launches sequentially and served as a correctness check. The longer 48-output replay then passed on the resident path with 21 accepted pairs, four rejected pairs and one terminal step. It retained aligned state and exact logits on all committed boundaries and four discarded rows. The guarded run took 46.005 s, kept at least 7,121 MiB free and peaked at 44.91 °C. An ordered observer recorded both rows' actual routes.
