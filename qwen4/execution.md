@@ -835,7 +835,7 @@ The replay joined each miss to its own file read and GPU copy. For each token, t
 
 | Decode steps | Misses with a predecessor | Median lead (µs) | Median read (µs) | Median read through copy retirement (µs) | Reads finished in time | Reads and copies finished in time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1–32 | 544 | 1,250 | 605 | 740 | 437 | 419 |
+| 1–32 | 544 | 1,250 | 605 | 741 | 437 | 419 |
 | 33–128 | 668 | 1,018 | 588 | 809 | 498 | 383 |
 | 129–256 | 455 | 697 | 549 | 773 | 291 | 192 |
 | 257–352 | 191 | 678 | 519 | 739 | 141 | 80 |

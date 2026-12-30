@@ -33,9 +33,22 @@ The follow-up branch also passed all four contexts with the default BF16 head an
 
 - **CUDA graphs.** [Opt-in GDN replay](execution.md#resident-gdn-graph-replay) improved decode in both matched orders at 32K and 64K on the combined stack. All 30 graphs fit without eviction. Complete request times including capture were mixed at 4K and 128K.
 
-**Residency at lower memory caps.** The private [INT8 head with BF16 retry](quantization.md) kept all NVFP4 experts resident at 24 GiB / 32K and 25 GiB / 128K and matched both archived BF16 continuations. Request-time transfers fell from 10,012 and 10,435 to zero as expert loading moved into startup. With both formats already resident, the short-request timing gain did not repeat in reverse order. A separate [lossless compact bank](quantization.md#exact-expert-scale-dictionary-screen) passed four private serving requests at 24 GiB with the BF16 head and eight matching full score rows. Both matched full-output compact pairs shortened the request by 61.2–61.4%, with zero expert transfers. Startup through cleanup took 4.566–5.858 s longer.
+## Expert placement at lower memory budgets
 
-The [installed compact candidate](quantization.md#installed-qwen4-runtime) also kept BF16, with the operator supplying the matching companion. The first run spent 35.61 s building and loading kernels. With the same installed kernel cache in both arms, the compact process finished 6.437 s sooner at 24 GiB / 32K, 5.590 s sooner at 24 GiB / 64K and 8.880 s sooner at 25 GiB / 128K. Each comparison used one process per arm, including startup and cleanup. The 128K compact process reached its 22 GiB host ceiling including file cache. With both banks fully resident and the same prompt partitions, [seven full BF16 score rows](quantization.md#matching-scores-and-recovering-after-cancellation) matched exactly. The compact runtime also reproduced all 128 reference IDs after two cancellations. At 26.25 GiB it answered the [262,112-token retrieval prompt](quantization.md#retrieval-at-256k) exactly without transferring experts during the request.
+The [installed candidate](quantization.md#installed-qwen4-runtime) kept the BF16 output head and placed all 10,240 experts on the GPU at each budget below. It reads a lossless companion supplied alongside the model. Each pair uses one fresh process per setting with the installed kernel cache primed. The native bank used 4,096-row prefill throughout. The compact bank changed both the chunk width and routing. Each run matched the archived output IDs.
+
+| GPU budget | Input + output | Native slots | Compact rows | Expert uploads during the request, native → compact | Startup through cleanup, native → compact (s) | Saved (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 GiB | 32,612 + 128 | 10,126 | 6,912 | 10,012 → 0 | 21.315 → 14.879 | 6.437 |
+| 24 GiB | 63,362 + 128 | 9,913 | 5,120 | 10,616 → 0 | 25.938 → 20.348 | 5.590 |
+| 25 GiB | 128,000 + 64 | 10,093 | 6,656 | 10,436 → 0 | 38.404 → 29.524 | 8.880 |
+| 26.25 GiB | [262,112 + 7](quantization.md#retrieval-at-256k) | 9,998 | 5,632 | 10,543 → 0 | 60.192 → 44.652 | 15.540 |
+
+Savings use the unrounded times. The 256K drivers differed in progress monitoring. The compact 128K and 256K processes reached their respective 22 and 24 GiB host limits including file cache. Neither reported an out-of-memory event. With cold kernel caches, compact startup alone spent 35.61 and 37.34 s loading kernels at 32K and 256K.
+
+With both banks fully resident and the same prompt partitions, [seven full BF16 score rows](quantization.md#matching-scores-and-recovering-after-cancellation) matched exactly. The compact runtime also reproduced all 128 reference IDs after two cancellations.
+
+The earlier [private compact prototype](quantization.md#private-startup-and-serving-measurements) shortened two matched requests by 61.2–61.4% but lengthened time through cleanup by 4.566–5.858 s. The private [INT8 head with BF16 retry](quantization.md#output-head-admission-boundary) also kept the bank resident at 24 GiB / 32K and 25 GiB / 128K. It matched those two archived continuations, but a three-way tie exceeded its retry capacity on a separate prompt.
 
 The [7 GiB run](execution.md#running-with-a-7-gib-device-budget) mapped both the embedding and BF16 output head. [Narrower prefill](execution.md#smaller-device-budgets-with-2048-row-prefill) lets the planner keep both PLE projections on device at 6 GiB / 32K and 7 GiB / 128K.
 
