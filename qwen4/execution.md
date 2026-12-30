@@ -1216,6 +1216,23 @@ The four 24 GiB device-argmax runs recorded identical layer inventories after th
 
 Only 17 of the two 20-layer selections overlapped. Reusing the earlier layer list on the later inventory would require 43 fills instead of 37 and leave ten free slots. Applying the later list to the earlier inventory would require 64 fills instead of 52. At a fixed layer count, choosing from the current inventory reduces activation traffic. The replay ranks feasible layer counts. The timing results above cover the 20-layer plans.
 
+#### How many slots remain after three follow-ups?
+
+The 12 ordinary and hybrid processes for the 4K, technical and story follow-ups reached the same 10,073-key inventory after coding. No arm evicted a record at 10,126 slots. The new keys in each ordinary run therefore give the full set of missing records for its follow-up. Each hybrid inventory matched the union of that set, the post-coding inventory and the 37 activation fills.
+
+The 4K follow-up needed one new key. The technical request needed five, including that one. The story needed 14 others. Four of the 19 distinct keys were among the 37 fills. A CPU replay tried all six request orders, retaining the loaded records and ranking the layers again at each boundary. It allowed new fills only while leaving 16 free slots, with up to 20 complete layers.
+
+| Slots left untouched by new fills | Complete layers per turn | Activation fills across three turns | Free slots after all demands |
+| ---: | ---: | ---: | ---: |
+| 16 | 20 | 37 | 1 |
+| 17 | 19 | 34 | 4 |
+| 20 | 18 | 31 | 6 |
+| 32 | 13 | 20 | 16 |
+
+All orders produced the same counts. With 20 layers the replay chose the same layers at every boundary, with no more fills after the first turn. This assumes identical routes for each independent request. The live processes each executed only one follow-up. The replay cannot verify repeated lease retirement or measure the time to republish a layer plan.
+
+**Space-time framing.** Even with advance knowledge, retaining the original inventory and all 19 demanded records leaves 34 slots. Summing the 20 smallest remaining layer deficits requires 33 of those slots. Changing the layer choices alone cannot make more than one spare slot available at that coverage. Keeping 16 slots free after these demands allows at most 13 complete layers, since 14 would need 19 more records. A policy can instead let ordinary misses use the space and reserve enough unpinned records for replacement.
+
 #### Forced eviction under partial routing
 
 Space-time framing — Shrink the ordinary cache by 16 records while holding the workload and the 20 pinned layers fixed. This tests whether a demand fill can reuse a slot without overwriting a live device address.
