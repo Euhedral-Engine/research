@@ -964,7 +964,16 @@ Two whole-machine comparisons used the same executable and a fresh local cache i
 | Ordinary first, ordinary → hybrid | 26.23 → 39.13 | 5.610 → 4.083 | 39.214 → 38.174 | 76.214 → 74.798 |
 | Hybrid first, ordinary → hybrid | 25.91 → 40.70 | 5.667 → 3.905 | 39.417 → 36.619 | 78.717 → 72.321 |
 
-From coding completion through the last response, the hybrid saved 1.528 and 1.762 s after charging activation. Decode throughput improved by 49.2% and 57.0%. Startup varied by 3.592 s in the second pair before either process could activate the plan, so use the follow-up intervals for the effect of routing. Both comparisons used the same three requests and the same post-coding inventory. Generalization to other prompts and a full cache requires separate measurements.
+From coding completion through the last response, the hybrid saved 1.528 and 1.762 s after charging activation. Decode throughput improved by 49.2% and 57.0%. Startup varied by 3.592 s in the second pair before either process could activate the plan, so use the follow-up intervals for the effect of routing. Both comparisons used the same three requests and the same post-coding inventory.
+
+The gain has a first-token cost. Measuring from the end of coding includes the inventory scan, fills and graph activation. The gap before admitting the follow-up grew by 71.84 and 76.11 ms. From the same starting point, the hybrid delivered its first token 68.94 and 18.44 ms later. It then shortened each of the 127 matched decode intervals in both orders.
+
+| Process order | First output from which hybrid stayed ahead | Time saved at output 8 (ms) | At output 32 (ms) | At output 128 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary first | 8 | 14.35 | 318.29 | 1,527.93 |
+| Hybrid first | 2 | 86.36 | 449.18 | 1,761.66 |
+
+In the second order, faster prefill offset much of the activation cost. Holding admission-to-first-token time equal and keeping the measured gaps and decode intervals would move the two crossover points to outputs 8 and 6. These are prefix times within the 128-output runs. A policy for short requests would need to account for unknown reply length and earlier stops.
 
 The post-coding inventory has 16 free slots and 130 missing keys outside the 20 pinned layers. A replay counted distinct missing keys independently for each available route trace. It found zero on the 510 captured coding rows, one on the first 127 follow-up rows, three over the longer 384-row trace, one on 46 retained technical rows and two on a separate 33-row prefill. The first 127 rows explain the single live transfer. The other traces are offline comparisons with the same starting inventory. A trace needs at least 17 distinct missing keys to force an eviction solely from this starting capacity. None of the five establishes behavior under that pressure.
 
