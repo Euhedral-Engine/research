@@ -1152,7 +1152,7 @@ The next two orders rotated the first arm to native and then DFlash2. All nine f
 
 Native accepted 39 of 43 proposals each time, but its host-planned verifier was expensive. Subtracting every measured proposal interval still leaves this configuration 167–273 ms behind ordinary on the request. Improving draft speed alone cannot close that gap. The resident pair has a different cost profile.
 
-DFlash2 reduced target work in all three orders. To tie total request time at the same target and bridge costs, its 37 proposals could average at most 5.38, 1.37 and 2.82 ms respectively. The averages **after** the first were 7.62, 8.28 and 9.59 ms. Replacing just the first proposal with each run's later average projects requests of 0.969, 1.021 and 1.021 s against 0.886, 0.766 and 0.771 s ordinary. These estimates hold the remaining work fixed. Warm repeat requests need separate measurements.
+DFlash2 reduced target work in all three orders. To tie total request time at the same target and bridge costs, its 37 proposals could average at most 5.38, 1.37 and 2.82 ms respectively. The averages **after** the first were 7.62, 8.28 and 9.59 ms. Replacing just the first proposal with each run's later average projects requests of 0.969, 1.021 and 1.022 s against 0.886, 0.766 and 0.771 s ordinary. These estimates hold the remaining work fixed. Warm repeat requests need separate measurements.
 
 The independent technical prompt used the same binary and 512 + 84 geometry. The first rotation ran DFlash2, native and ordinary in that order. All three processes matched the 84 archived IDs and terminal logical state. Native accepted 36 proposals and repaired 11. DFlash2 committed one, two and three rows on 9, 11 and 17 attempts respectively, then finished with an ordinary step.
 
@@ -1162,7 +1162,7 @@ The independent technical prompt used the same binary and 512 + 84 geometry. The
 | Native one-draft pair | 44.46 | 0.595 | 0.755 | 1.111 | 2.004 | 46.447 |
 | DFlash2 resident triple | 4.62 | 16.898 | 17.390 | 0.589 | 18.104 | 64.179 |
 
-In this rotation, DFlash2 could spend 1.52 ms per proposal to tie the ordinary request, holding other work constant. After the first, its proposals averaged 13.66 ms. The native verifier's target work alone exceeded the entire ordinary request.
+In this rotation, DFlash2 could spend 1.52 ms per proposal to tie the ordinary request, holding other work constant. After the first, its proposals averaged 13.66 ms. Substituting that average for the first call projects a 1.220 s request against 0.770 s ordinary. The native verifier's target work alone exceeded the entire ordinary request.
 
 ### Recorded one-proposal verifier schedule
 
