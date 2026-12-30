@@ -1005,6 +1005,16 @@ In the second order, faster prefill offset much of the activation cost. Holding 
 
 The post-coding inventory has 16 free slots and 130 missing keys outside the 20 pinned layers. A replay counted distinct missing keys independently for each available route trace. It found zero on the 510 captured coding rows, one on the first 127 follow-up rows, three over the longer 384-row trace, one on 46 retained technical rows and two on a separate 33-row prefill. The first 127 rows explain the single live transfer. The other traces are offline comparisons with the same starting inventory. A trace needs at least 17 distinct missing keys to force an eviction solely from this starting capacity. None of the five establishes behavior under that pressure.
 
+#### Forced eviction under partial routing
+
+Space-time framing — Shrink the ordinary cache by 16 records while holding the workload and the 20 pinned layers fixed. This tests whether a demand fill can reuse a slot without overwriting a live device address.
+
+A private device-argmax run at 25,741,426,688 bytes admitted 10,110 slots. The first two requests occupied 10,073 slots without eviction. Filling the remaining 37 records for the post-coding plan left 5,120 pinned records, 4,990 unpinned records and no free slot. The 3,964-token follow-up prefill needed no additional records.
+
+One decode miss replaced layer 19 expert 151 with layer 38 expert 60 in slot 9,753. The slot had no pin and its generation advanced from 1 to 2. Independent before-and-after inventory checks found exactly those two key changes. All 768 output IDs matched the ordinary reference. The probe confirmed the pinned mappings through the final reader after 127 decode intervals, drained the graph and released all tracked device memory.
+
+The first attempt used a private kernel compiled for 10,126 slots and stopped before the follow-up completed. The result above used a rebuilt 10,110-slot kernel with its loaded image checked. This is one replacement under pressure. Repeated evictions, reuse of a displaced key and a workload change require separate coverage. Keep this run out of the 24 GiB speed comparison.
+
 ### What changes for MTP
 
 With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
