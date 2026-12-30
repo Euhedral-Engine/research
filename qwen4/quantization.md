@@ -115,7 +115,7 @@ In a full-model check, only layer zero used INT8 QKV for the 33-row prefill. The
 | Last prompt row, 32 | 16 | 550 | 4/5 | 1.751631 |
 | Forced continuation, 33 | 22 | 22 | 3/5 | 0.000052 |
 
-The reference winner led by 0.500 at the last prompt row and fell 0.875 behind the candidate winner. That row exceeded the 0.02-nat screening limit and changed the greedy choice. Keep BF16 QKV. The forced row measures the next step on the reference trajectory only.
+At the last prompt row, BF16 scored ID 16 at 22.750 and ID 2 at 22.250. INT8 QKV put ID 550 first at 23.750, ID 2 second at 21.250 and ID 16 third at 20.375. The original winner therefore trailed the new winner by 3.375. Its 0.875 gap to ID 2 measures the reversal of the original top two. That row exceeded the 0.02-nat screening limit and changed the greedy choice. Keep BF16 QKV. The forced row measures the next step on the reference trajectory only.
 
 ### GDN W4A4 arithmetic screen
 
