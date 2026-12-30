@@ -1130,19 +1130,19 @@ The free-slot allowance for new fills and the capacity needed for ordinary misse
 
 #### A follow-up with little prompt overlap
 
-A 40-token lighthouse story prompt shared just 16 leading IDs with the 32K opening request and 18 with the coding request. Both runs generated 512 tokens for the story. All 1,152 output IDs across the three requests matched their references with device argmax. The first pair used ordinary routing first, then the same 20-layer hybrid at 24 GiB.
+A 40-token lighthouse story prompt shared just 16 leading IDs with the 32K opening request and 18 with the coding request. Every run generated 512 tokens for the story. All 1,152 output IDs across the three requests matched their references with device argmax. Both orders used the same 20-layer hybrid at 24 GiB.
 
-| From the end of coding | Ordinary | Hybrid |
+| Ordinary → hybrid | Ordinary first | Hybrid first |
 | --- | ---: | ---: |
-| First output (s) | 0.179 | 0.245 |
-| Completion (s) | 19.129 | 12.168 |
-| Decode (tokens/s) | 26.97 | 42.86 |
-| Expert loads in story prefill | 6 | 5 |
-| Expert loads in story decode | 8 | 5 |
+| First output after coding (s) | 0.179 → 0.245 | 0.168 → 0.255 |
+| Completion after coding (s) | 19.129 → 12.168 | 18.477 → 12.888 |
+| Decode (tokens/s) | 26.97 → 42.86 | 27.91 → 40.45 |
+| All three requests with gaps (s) | 52.170 → 44.551 | 50.788 → 44.888 |
+| Startup through cleanup (s) | 87.841 → 82.642 | 89.332 → 80.221 |
 
-Hybrid delivered its first output 66.10 ms later, led from output six and saved 6.961 s through request completion. All three requests including gaps took 52.170 s ordinary and 44.551 s hybrid. Startup through cleanup took 87.841 and 82.642 s.
+Hybrid delivered its first output 66.10 and 86.83 ms later, led from outputs six and eight and saved 6.961 and 5.590 s through request completion. Both orders gave the same load counts. Ordinary needed six expert loads during story prefill and eight during decode. Hybrid needed five in each phase after activation.
 
-**Space-time framing.** Activation loaded 37 records before the story. Only four of those records appeared among the 14 additional demands of the ordinary control. Hybrid then fetched ten more records, leaving six free slots and 5,120 records pinned. Neither arm evicted anything. The speedup came with 33 extra loads while the GPU handled route decisions for 20 layers on each of 511 decode steps.
+**Space-time framing.** Activation loaded 37 records before the story. Only four of those records appeared among the 14 additional demands of the ordinary control. Hybrid then fetched ten more records, leaving six free slots and 5,120 records pinned. Neither arm evicted anything. The speedup came with 33 extra loads while the GPU handled route decisions for 20 layers on each of 511 decode steps. After the story, the same 20 layers were complete. Their availability for a later request still depends on fresh checks and leases.
 
 #### How much can a fill budget buy?
 
