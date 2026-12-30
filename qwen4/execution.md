@@ -1427,6 +1427,23 @@ For each run, subtract all 37 measured proposal intervals from the DFlash2 reque
 
 **Space-time framing.** Moving draft setup into startup can remove a long first-call delay. Even the fastest later call in each run exceeded its budget. To change this result, the draft needs to commit more tokens per call, spend less time on the critical path or reduce the other work. Actual warm repeats and other inputs can have different costs.
 
+#### What could perfect two-token proposals save?
+
+An 84-output request starts with one output from prefill. With perfect drafts, 27 three-row verifications could produce 81 more outputs and two ordinary steps could finish the request. The following estimate uses that hypothetical schedule on the six [fresh-process comparisons](#fresh-process-online-draft-comparison). It removes the long first draft delay and charges no training or selection time.
+
+For each run, keep prefill and the time outside all draft and target intervals. Keep the first target interval and charge the next 26 verifications at the mean of the later fully accepted attempts in that run. There were 16 such attempts on coding and 17 on technical. Charge two ordinary steps at the run's mean singleton time. The remaining time in the paired ordinary request, divided by 27, gives the proposal budget. Apply the observed mean of calls 2–37 to all 27 hypothetical calls.
+
+| Prompt and order | Observed later draft mean (ms) | Allowed mean at perfect acceptance (ms) | Estimated time saved vs ordinary (ms) |
+| --- | ---: | ---: | ---: |
+| Coding 1 | 7.621 | 12.677 | +136.5 |
+| Coding 2 | 8.276 | 7.475 | −21.6 |
+| Coding 3 | 9.587 | 9.196 | −10.5 |
+| Technical 1 | 13.663 | 7.642 | −162.6 |
+| Technical 2 | 13.367 | 8.526 | −130.7 |
+| Technical 3 | 7.687 | 8.920 | +33.3 |
+
+**Space-time framing.** Only two estimates beat ordinary. The signs stayed the same when charging the first verifier at the later accepted mean, using all later attempts or the accepted median for subsequent work, and using the ordinary run's final two steps. The first coding control decoded at 113.35 tokens/s versus 128.81 and 128.85 in the other orders. Better selection alone looks insufficient at these costs. This is a sensitivity calculation. A different trajectory can change verifier traffic, and actual warm draft calls can cost less.
+
 #### Host and resident one-draft verification
 
 A private execution check ran ordinary, host-planned and device-resident verification in the same binary on 512 coding inputs and 84 outputs. Each verifier call checked the current token and one live prediction. The resident path used the existing singleton expert kernels twice in order. It read the same complete bank for both rows and reused the workspace after the first row's consumers.
