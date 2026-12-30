@@ -673,6 +673,8 @@ The first installed native control used 3,072-row prefill at 24 GiB and 32K. The
 
 At 64K and 128K the narrower native widths split the prompts into 50 and 46 chunks, respectively. All 128 and 64 output IDs matched. Both runs kept device routing with zero request-time expert transfers and released every claim. Minimum free GPU memory was 7,724 and 6,737 MiB. The two processes used the same executable.
 
+Comparing only the two native settings, the narrower 32K run reached the first output 456 ms earlier on the request clock. It took 2.585 s longer to start, so it first pulled ahead from launch at output 73 and stayed ahead to 128. At 64K and 128K the narrow runs trailed the 4,096-row native settings from first to last output on both clocks. These comparisons use separate starts. The observed crossing does not set a general cutoff for reply length.
+
 **Space-time framing.** With both banks resident, native decoded faster in all three profiles. Wider compact prefill saved 4.077, 17.214 and 15.115 s to first output. At 64K the 1,280-row native request took 7.673 s longer than even the 4,096-row partial native control, despite avoiding 10,616 uploads. These are separate fresh-process observations using the same engine revision and primed module cache, with the earlier compact runs as controls. At the observed decode rates, even extending these prompts to the context limit would save less than 0.14, 1.16 and 2.07 s after first output with native. This simple estimate assumes constant decode rates and ignores early stops. The largest admissible native width is a capacity bound. This comparison chose multiples of 256 below that bound.
 
 #### Short requests and startup
@@ -728,6 +730,8 @@ Running the same compact binary again with the installed module cache primed rep
 | Compact | 5,632 | 1.44 | 9.062 | 35.410 | 35.477 | 44.652 |
 
 The compact process reached readiness 1.436 s later and finished 15.540 s sooner. This single comparison changes routing and prompt width together. Both drivers used the same installed engine. The native driver also projected remaining prefill time to allow early cancellation. The monitoring and the process groups’ file cache charges differed.
+
+A narrower native control at the same 26.25 GiB cap admitted all 10,240 records, a 2,048-row workspace and the device route for 28,156,485,280 bytes including reserves. With the modules primed, the runtime was ready after 10.007 s. It completed 16 chunks after 19.446 s from launch. After 24 chunks (49,152 input tokens), the completion forecast rose from 95.492 s to 109.955 s and exceeded the preset 102 s threshold. The driver canceled without generating a token. All leases and memory claims retired by 24.567 s. This partial run establishes admission and orderly cancellation only. It contributes no 256K answer or full-request timing.
 
 **Space-time framing.** The smaller expert records make room for both the full bank and the longer attention state. This check establishes capacity and one exact retrieval response at the stated budget.
 
