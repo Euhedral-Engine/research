@@ -1010,7 +1010,22 @@ The successful scratch control kept the matched BF16 projection paths and used t
 
 The local implementation at `4a288f9d` repeated the split and unsplit comparison on the normal request path with instrumentation, FP8 KV, a 20 GiB plan, a 2,048-row workspace and no prefix reuse. All recorded layers and both raw logit vectors matched. Disabling the selector in the test harness reproduced the mismatch, with 247,024 differing prompt logits and KL 0.79750. This establishes exact agreement on one short fixture. The clean binary also matched both archived eight-token continuations at 7,937 and 8,193 prompt tokens, under both chunk schedules with FP8 KV and with NVFP4 KV, the default at the time of that test. The first placement checker recognized only the FP8 startup text. A separate offline audit validated the NVFP4 reservations, fills, IDs and teardown against its archive. These longer runs establish emitted-ID agreement only.
 
-A separate historical comparison used NVIDIA NVFP4 weights for both arms. Full 248,320-way scores from the FP8-QSA vendor path and the native trace agreed on the first choice at the 33-token prompt (ID 16), but shared only four of the top five and differed by 0.703844 nats of vendor-to-native KL. After forcing 16, both chose 22, the top three matched and KL fell to 0.000136. The vendor path recomputed all 34 rows. These two positions do not establish incremental parity, and switching the attention readout to BF16 on quantized weights cannot supply an original BF16 checkpoint reference. A matched multi-conversation comparison remains open.
+### Full-vocabulary reference checks
+
+A fresh RTX 5090 control used the same [NVIDIA NVFP4 checkpoint](https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4/tree/00b1f612ea8c24739c2fc38d010d92ce54349e22) with three execution paths. The two vendor paths recompute each complete prefix. One uses the BF16 attention readout. The other emulates the packed FP8 QSA readout, including its reduction order. Native uses an incremental FP8 KV cache, a BF16 head, a 20 GiB device limit and a 2,048-row prefill workspace. Each score row includes all 248,320 entries before any mask forces the next token.
+
+The prompt asks for 17 times 23 with reasoning off. The forced IDs 16 and 22 spell the opening digits of “17”. This tests scores at common prefixes. It does not test a final arithmetic answer.
+
+| Prefix | BF16 readout winner | Packed readout winner | Native winner | BF16 → packed KL | BF16 → native KL | Packed → native KL |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 33 prompt tokens | 550 (`##`) | 16 (`1`) | 16 (`1`) | 1.241901 | 0.639223 | 0.703844 |
+| Same prompt plus ID 16 | 22 (`7`) | 22 (`7`) | 22 (`7`) | 0.000061 | 0.000076 | 0.000136 |
+
+All KL values are in nats, with the left distribution as reference. At the prompt, packed and native assign similar probability to the winner (49.3% and 47.8%). Their probabilities for `#` are 3.15% and 28.97%. After forcing `1`, all three assign more than 99.96% to `7`. The lower KL on that step reflects a concentrated distribution and does not establish general agreement.
+
+The two packed vendor rows and both native rows individually reproduced their respective archives bit for bit. A second native pass also repeated both rows exactly. Forcing `#` instead left the prompt unchanged and changed 247,622 of the next row’s BF16 words. Recomputing all 34 tokens on native changed 245,419 words relative to incremental decode, with incremental-to-recomputed KL of 0.000026. Packed vendor to recomputed native gave 0.000260. Neither comparison explains the much larger difference on the initial 33-token prompt.
+
+**Space-time framing.** Recomputing the full prefix avoids incremental cache ownership but changes the operation shapes. Separating that choice from the attention readout and the checkpoint makes it possible to test each source of drift. Both BF16 and packed readouts here still use quantized weights. The [original BF16 checkpoint](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8) requires its own reference.
 
 ### Wide prompt boundaries
 
