@@ -1115,6 +1115,22 @@ A CPU replay ranked the end-of-request inventories by missing record count, then
 
 The free-slot allowance for new fills and the capacity needed for ordinary misses are separate decisions. A policy that never spends the last 16 free slots on fills could use the 20 already complete layers without another fill. It would still need enough evictable unpinned records for mandatory misses. This replay estimates coverage only. A later request needs fresh leases, checked slot generations and confirmation of its own final reader.
 
+#### A follow-up with little prompt overlap
+
+A 40-token lighthouse story prompt shared just 16 leading IDs with the 32K opening request and 18 with the coding request. Both runs generated 512 tokens for the story. All 1,152 output IDs across the three requests matched their references with device argmax. The first pair used ordinary routing first, then the same 20-layer hybrid at 24 GiB.
+
+| From the end of coding | Ordinary | Hybrid |
+| --- | ---: | ---: |
+| First output (s) | 0.179 | 0.245 |
+| Completion (s) | 19.129 | 12.168 |
+| Decode (tokens/s) | 26.97 | 42.86 |
+| Expert loads in story prefill | 6 | 5 |
+| Expert loads in story decode | 8 | 5 |
+
+Hybrid delivered its first output 66.10 ms later, led from output six and saved 6.961 s through request completion. All three requests including gaps took 52.170 s ordinary and 44.551 s hybrid. Startup through cleanup took 87.841 and 82.642 s.
+
+**Space-time framing.** Activation loaded 37 records before the story. Only four of those records appeared among the 14 additional demands of the ordinary control. Hybrid then fetched ten more records, leaving six free slots and 5,120 records pinned. Neither arm evicted anything. The speedup came with 33 extra loads while the GPU handled route decisions for 20 layers on each of 511 decode steps.
+
 #### How much can a fill budget buy?
 
 The four 24 GiB device-argmax runs recorded identical layer inventories after the 32K request and again after coding. An offline replay ranked layers by missing records, breaking ties by layer number. It chose at most 20 layers and filled only free slots. The earlier inventory started with 114 free slots and the later one with 53.
