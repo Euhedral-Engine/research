@@ -619,6 +619,14 @@ The checks used FP8 KV and a 4 GiB checkpoint cap with sharing enabled. The two 
 
 **Space-time framing.** Each 256-token page removed from the first cut reduces the checkpoint by 2,949,120 bytes and also shrinks the prefill workspace. At 24 GiB / 128K, keeping 6,400 rows would leave a 109,448,864-byte deficit. Dropping two pages freed 114,327,552 bytes of workspace and reduced the checkpoint by 5,898,240 bytes. The narrower cut also shortens the reusable prefix and can add a chunk on a long prompt.
 
+##### Restoring a prompt at the automatic width
+
+A device-backed server test at `9c02c65c` left prefill on `auto` and enabled sharing for one server and model lifetime. With the compact bank, a mapped BF16 head, a 24 GiB device budget and 128K context, the server chose 5,888 rows. That matched the index calculation above and the [earlier explicit setting](execution.md#prompt-reuse-with-a-mapped-bf16-head). The 256 MiB cap admitted a checkpoint of 132,366,336 device bytes and 64,832 host bytes. Total admission was 25,759,026,848 device bytes and 2,170,709,328 host bytes.
+
+Changing a digit in the final 17 tokens of the 5,905-token chat changed the answer from `2` to `3`. The restored and fresh edits agreed through EOS. The restored edit received 5,888 cached tokens during generation and at completion. Two hits restored 11,776 tokens in total. The independent scope received no credit, and shutdown released all claims. The 12 original compiled modules retained their hashes and 12 more appeared during the run. These checks establish admission and response correctness. They do not measure warm startup or cancellation during a copy.
+
+**Space-time framing.** Reserving the checkpoint during automatic sizing let the server reuse the first 5,888 rows and recompute only the 17-token suffix. The plan left 10,776,928 device bytes beyond the reserve. A different answer on the unedited prompt checks that reuse preserved the new input.
+
 #### Installed Qwen4 runtime
 
 A release driver used the reviewed engine at `8edaa2a3` and the verified Linux x86-64 installation. It opened the ordinary model and selected the lossless companion through `model.qwen4-compact-expert-bank`. Both settings used the BF16 head, FP8 KV, automatic prefill, a 12 GiB host limit and a 700 MiB GPU reserve. Speculation, graph capture and prompt reuse were off. The 22 GiB process limit includes file cache and other process costs outside the engine's host plan.
