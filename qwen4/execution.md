@@ -969,6 +969,14 @@ The original question returned `2` and EOS. Both the fresh and restored edits re
 
 **Space-time framing.** The fresh edit computed two 6,144-row chunks and a 17-row tail. Restoring the first cut still left one full chunk and the tail. In this correctness run the fresh edit took 2,194.011 ms and the restored edit took 1,149.422 ms. These are single observations. This compact path does not start the native bank's prepared n-gram reads.
 
+#### Native lookahead after a restore
+
+A private observer on the same server revision followed a native request through a 23,825-token prompt. The first 7,936 tokens came from the checkpoint. The next 7,936 triggered a real [prepared n-gram read](#one-span-n-gram-read-lookahead) for the chunk starting at 15,872. The server consumed it, processed the remaining 17 tokens and credited 7,936 reused tokens both live and at completion. The original reply was `2`. Fresh and restored edits both produced `3` and EOS.
+
+On a separate restored edit, the observer requested cancellation after the prepared upload was accepted and before retirement. No tokens were emitted. Each request had a different owner and epoch. Both the ordinary and canceled uploads retired under their own queue markers, and each released its gather buffers. A subsequent request passed the isolation check.
+
+**Space-time framing.** At 28 GiB and 32K context the native plan held all 10,240 experts. The checkpoint cost 155,959,296 device and 73,024 host bytes. Preparing one more chunk used a 58,493,736-byte host allowance including 16,777,216 pinned bytes. The GPU retained at least 6,844 MiB free. This test verified ownership and reuse through a second full chunk. The cancellation observer makes it unsuitable for a speed comparison.
+
 ### One-span n-gram read lookahead
 
 The current Flash owner admits each prefill quantum after predecessor retirement. The n-gram ID calculation and file gather run inside the admitted graph. For a mapped-file prefill, a request already owns the next immutable prompt span and the two preceding token IDs. Those inputs determine the next gather without reading or changing device sequence state. The CPU proof prepares one following span after current gather publication. Each part can retire independently, and the actual next quantum can consume the complete loans only after the predecessor commits and the request, partition, and prior-token context match. Cancellation and a failed predecessor drain accepted work without publishing an eligible gather. The proof used the current pure n-gram calculation and distinct planner with synthetic completion. The actual owner advance and retirement hooks passed 28 CPU tests, including refusal of a late preparation from the previous request. The live graph needs a gate for partial readiness to prevent duplicate reads.
