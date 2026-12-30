@@ -594,11 +594,17 @@ Both processes closed with zero outstanding memory claims. The controls cover on
 
 **Space-time framing.** Holding the prompt partitions and device routing fixed isolates reconstruction of the packed scales. Checking retirement at both points tests whether a new request can reuse the workspace after the previous readers stop.
 
-#### Projected 256K placement
+#### Retrieval at 256K
 
 The 262,144-token geometry reserves 3,084,630,880 bytes for KV, indexer and recurrent state. At fixed 5,632-row prefill, the native full bank requires 28,956,778,144 planned device bytes and the compact bank requires 28,096,728,736. These totals include the 1 GiB runtime allowance and 700 MiB GPU reserve. The 820.21 MiB saving accounts for 12 MiB of additional compact device allocations.
 
-At 26.25 GiB the native 4,096-row plan would hold 9,998 of 10,240 experts. The compact plan could hold all of them at 5,632 rows or increase to 5,888 with automatic selection. These are device projections. Host admission, runtime selection and the 262,112-token retrieval response still require verification.
+At 26.25 GiB the installed compact runtime admitted the projected 28,096,728,736 bytes and placed all 10,240 experts on device. The 12 GiB host plan admitted 1,122,153,480 pinned and 30,165,000 pageable bytes. The automatic width estimate is 5,888 rows. This run explicitly selected 5,632. Native at 4,096 rows projects 9,998 slots.
+
+The 262,112-token retrieval prompt contained the two references at positions 4,090 and 131,058. After 46 full chunks and a final 3,040 rows, the model returned “river harp, copper sail” and stopped on token 248046. All seven IDs matched the archived response. The request transferred zero experts. It reached the first token in 35.802 s and finished in 35.860 s. Six decode intervals are too short to establish sustained throughput.
+
+The cold catalog took 37.34 s to compile and load. Readiness took 45.191 s and startup through cleanup took 81.181 s. Tracked device memory reached 26,039,592,984 bytes after generation and returned to zero. At least 5,562 MiB was free on the physical card across the samples. The process group peaked at 12,905,447,424 bytes against its 24 GiB ceiling with no limit or out-of-memory events.
+
+**Space-time framing.** The smaller expert records make room for both the full bank and the longer attention state. This check establishes capacity and one exact retrieval response at the stated budget.
 
 #### Private startup and serving measurements
 
