@@ -232,6 +232,16 @@ On the native 33+1 capture, the CPU replay scored every causal key in the availa
 
 A private live K-only check used the same stack for the BF16 control and the candidate on the 32,612-token keyed retrieval prompt. Both arms used FP8 KV, all 10,240 experts, and four 7,936-row spans plus an 868-row tail. The layer-three candidate reconstructed row-scaled INT8 weights to BF16 for the four full prefill spans. The tail and all decode rows retained BF16 projection weights. Q, V, the indexer, and cache append kept their original dispatch. The two arms matched the seven archived greedy IDs and the stop reason. On seven full teacher-forced score rows, both put the archived ID first. The minimum top-five overlap was three and the maximum BF16-to-candidate KL was 0.002144 nats. The six decode score rows had maximum KL 0.001245 nats and mean teacher-token NLL change −0.000062 nats. These runs cover one retrieval fixture. The raw scores do not show which blocks the selector chose, and the reconstructed path does not measure native INT8 projection speed.
 
+#### Independent long-context K check
+
+The same weight reconstruction failed on a second, technical prompt of 32,612 tokens. Both private runs used the same executable, FP8 KV, a complete GPU expert bank and no graph capture. The candidate changed only the layer-three K projection for four 7,936-row prefill calls. The 868-row tail and decode used the original BF16 weights. The BF16 control reproduced all 128 archived outputs. The candidate first diverged at output 22 (ID 321 in place of 1,892). Only 22 of 128 IDs agreed at the same output index. Both requests reached the length limit.
+
+Seven teacher-forced rows from positions 32,611 through 32,617 kept the same top token and at least three of the top five. The first decode row still exceeded the 0.02-nat limit with 0.047199 nats of KL across all 248,320 logits. Mean KL over the six decode rows was 0.011359 nats and teacher-token NLL rose by 0.016407 nats on average. A short top-token check alone would have passed.
+
+The selector traces cover the four full-span ends, the last prompt row and the first decode row. All 24 sampled selections across both layers and both runs matched the top 512 blocks recomputed from the recorded scores. No cutoff was tied. Layer three had identical scores and block IDs in both arms. Layer seven replaced 9, 10, 12, 9, 26 and 10 blocks in order. These observations show downstream changes without isolating what caused the first different output.
+
+**Space-time framing.** Reconstructing the weights before the BF16 projection isolates a storage change. The cached keys outlive that projection and can affect later rows. Keep BF16 K. This trial establishes a quality failure and gives no native INT8 timing.
+
 ### Output-head admission boundary
 
 The 248,320 × 2,048 output head is 1,017,118,720 bytes in BF16. A planar row-8 representation with a separate FP32 scale for each output row takes 509,552,640 bytes before any new scratch. Both planes are already 256-byte multiples.
