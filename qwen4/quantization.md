@@ -814,6 +814,17 @@ Four standalone requests each produced 512 ordinary greedy tokens, giving 511 de
 
 The screen requires at least one selection in every conversation, 16 across calibration and eight across held-out requests. Of 256 experts, 132 met the count threshold. Only four of the six prespecified experts qualified. Their 371 contributions occupy 316 distinct request positions. Expert 159 received 67 of its 68 held-out selections from one conversation, so pooled scores need a per-conversation breakdown. Fitting still requires exact input capture, full output replay and agreement on the ordered route IDs and BF16 coefficients.
 
+Grouping all 256 experts by their **calibration** counts shows how much the routing mix changed. Each split has 8,176 selections from two conversations. Counts give each of the eight picks per position equal weight.
+
+| Selections per expert in calibration | Experts | Calibration selections | Held-out selections | Share of held-out selections |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 18 | 0 | 108 | 1.32% |
+| 1–3 | 24 | 39 | 401 | 4.90% |
+| 4–15 | 52 | 526 | 1,371 | 16.77% |
+| 16 or more | 162 | 7,611 | 6,296 | 77.01% |
+
+The 94 experts below the calibration threshold accounted for 565 picks during calibration and 1,880 on the holdout. Expert 239 went from one calibration selection to 123 held-out selections, 119 of them in the lighthouse story. Six experts absent during calibration appeared on the holdout. Applying all eligibility requirements leaves 132 experts covering 5,438 of 8,176 held-out selections. The four prespecified experts eligible for capture cover only 214 of those 8,176. A gain on the four would establish a local effect. It could not establish a gain for the long tail or the model as a whole. These counts measure route frequency and exclude the sizes of routing coefficients and projection errors.
+
 ### Earlier route captures and activation-weighted fits
 
 An independent 4K decode trace recorded 3,072 layer-zero picks across 384 positions. Of 256 experts, 201 appeared and 46 were picked one to three times. Expert 93 had no picks and expert 116 had four. The trace has route IDs without input activations or routing coefficients. The refit capture plan allocated up to 457 mixed rows across two calibration and two held-out conversations, with a route census across the complete prompts and decode windows. Qualifying rare decode experts still requires more prefix-disjoint operands.
