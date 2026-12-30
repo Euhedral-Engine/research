@@ -1069,6 +1069,22 @@ In the second order, faster prefill offset much of the activation cost. Holding 
 
 The post-coding inventory has 16 free slots and 130 missing keys outside the 20 pinned layers. A replay counted distinct missing keys independently for each available route trace. It found zero on the 510 captured coding rows, one on the first 127 follow-up rows, three over the longer 384-row trace, one on 46 retained technical rows and two on a separate 33-row prefill. The first 127 rows explain the single live transfer. The other traces are offline comparisons with the same starting inventory. A trace needs at least 17 distinct missing keys to force an eviction solely from this starting capacity. None of the five establishes behavior under that pressure.
 
+#### Longer technical follow-up
+
+The first two requests and the 24 GiB placement stayed fixed. The third request used a 512-token technical prompt and generated 512 tokens with device argmax. Its first 479 input IDs matched the opening 32K prompt. It shared only 16 leading IDs with the immediately preceding coding prompt. Prompt checkpoints were off. This changes the continuation and length while retaining substantial input overlap with the first request.
+
+| Ordinary first | Ordinary | Hybrid, 20 layers |
+| --- | ---: | ---: |
+| Decode (tokens/s) | 27.28 | 40.65 |
+| Coding completion to first output (s) | 0.312 | 0.392 |
+| Coding completion to technical completion (s) | 19.044 | 12.964 |
+| All three requests with gaps (s) | 51.836 | 45.716 |
+| Startup through cleanup (s) | 84.892 | 79.963 |
+
+Both processes matched the 1,152 reference IDs. Neither read full score rows back to the host. Hybrid activation filled 37 records in the same 20-layer plan and took 77.51 ms. It delivered the first token 80.50 ms later and led from output seven through completion. Including activation, it finished 6.080 s earlier. Both processes transferred five records during the last decode and none during the last prefill. The hybrid retained 11 free slots and confirmed all 5,120 pins at the final reader after 511 decode steps. This order did not exercise eviction.
+
+**Space-time framing.** Charging fills and graph installation to the follow-up exposes the first-token cost of avoiding host decisions on 20 layers per decode step. More generated tokens give that saving more chances to offset activation. Reverse order and a prompt with less overlap need separate checks.
+
 #### How much can a fill budget buy?
 
 The four 24 GiB device-argmax runs recorded identical layer inventories after the 32K request and again after coding. An offline replay ranked layers by missing records, breaking ties by layer number. It chose at most 20 layers and filled only free slots. The earlier inventory started with 114 free slots and the later one with 53.
