@@ -1197,6 +1197,27 @@ The first JSON token alone changed teacher NLL by +3.35052 nats. Both models fav
 
 **Space-time framing.** Each original-model pass streamed one layer at a time and evaluated up to four independent prefixes in both modes before discarding the layer. This reused weights without changing the sequence shape or carrying state between prefixes. The 14 processes took 38.1–44.1 seconds each and recorded 960.2 GB of aggregate reads on the source device. Their 22 GiB process groups reached the memory limit with file cache, without out-of-memory events. The scorer checked each input prefix and the exact bytes of each vocabulary row. Independent FP64 reductions over all 860 directed comparisons differed by at most 1.31 × 10⁻¹⁰ nats due to summation order.
 
+#### Changing only the n-gram rows
+
+Restoring the [original n-gram values](#which-weights-differ-between-the-checkpoints) on the NVIDIA path increased mean divergence from the original model in both attention modes. The effect on the supplied continuations depended on the readout. With packed attention their mean negative log likelihood fell. With eager BF16 attention it rose.
+
+Each row compares distributions at the same 41 forced positions. The arithmetic check stays separate. **Substituted** uses the NVIDIA expert weights, activation quantization and operators, with the original BF16 values at exactly the consumed n-gram addresses. NVIDIA uses its own tables. Original uses the full Qwen checkpoint. The attention setting stays fixed within each row.
+
+| Attention | Reference → candidate | Same top token | Mean KL | Maximum KL | Mean change in teacher NLL |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Eager BF16 | NVIDIA → substituted | 36/41 | 0.12374 | 0.79790 | +0.05380 |
+| Eager BF16 | Original → NVIDIA | 38/41 | 0.08682 | 0.46209 | −0.00137 |
+| Eager BF16 | Original → substituted | 35/41 | 0.13638 | 1.16706 | +0.05243 |
+| Packed | NVIDIA → substituted | 38/41 | 0.08861 | 0.47017 | −0.12346 |
+| Packed | Original → NVIDIA | 37/41 | 0.05006 | 0.47630 | +0.04976 |
+| Packed | Original → substituted | 36/41 | 0.11330 | 0.68179 | −0.07370 |
+
+The substitution brought 20 of 41 distributions closer to the original in forward KL with eager attention and 13 of 41 with packed attention. In each setting one changed winner returned to the original choice. Four others moved away with eager attention and two with packed attention. The original-to-substituted comparison still changes expert weights, activation arithmetic and operators together. KL values are in nats and cannot be summed to assign shares of the total difference.
+
+The JSON opener illustrates the difference between following the teacher and matching the original. With eager attention, the probability of `{"` rose from 43.78% to 73.10% on substitution, displacing the Markdown fence. The original model assigned it 2.60%. With packed attention it rose from 0.67% to 18.24%, and the fence stayed first. At Spanish offset two, the eager paths all favored `pública`, yet the teacher token `puede` fell from 15.74% to 0.51% on substitution.
+
+**Space-time framing.** The four fixtures used 2,120 distinct rows. The test supplied only those original values and checked the ordered lookups at each position. Replaying unchanged values at the arithmetic prompt and final Spanish position reproduced all four baseline score vectors byte for byte. The two substitutions produced 86 full-vocabulary vectors across the 43 positions. These short forced prefixes provide no evidence of a general quality gain that would justify doubling the table footprint.
+
 ### Wide prompt boundaries
 
 The [7,936-row candidate](execution.md#adaptive-prefill-results) borrowed a 256-row page to split 7,937 tokens into 7,680 + 257. It preserved the original singleton for 8,193 tokens as 7,936 + 256 + 1. Both eight-token continuations matched the corresponding 4,096-row controls with FP8 KV and with the then-default NVFP4 KV. The current package defaults to FP8 KV. FP8 used preloaded banks. NVFP4 loaded 9,518 records during the first request and nine during the second at both widths.
