@@ -609,11 +609,15 @@ Both processes closed with zero outstanding memory claims. The controls cover on
 
 The 262,144-token geometry reserves 3,084,630,880 bytes for KV, indexer and recurrent state. At fixed 5,632-row prefill, the native full bank requires 28,956,778,144 planned device bytes and the compact bank requires 28,096,728,736. These totals include the 1 GiB runtime allowance and 700 MiB GPU reserve. The 820.21 MiB saving accounts for 12 MiB of additional compact device allocations.
 
-At 26.25 GiB the installed compact runtime admitted the projected 28,096,728,736 bytes and placed all 10,240 experts on device. The 12 GiB host plan admitted 1,122,153,480 pinned and 30,165,000 pageable bytes. The automatic width estimate is 5,888 rows. This run explicitly selected 5,632. Native at 4,096 rows projects 9,998 slots.
+At 26.25 GiB the installed compact runtime admitted the projected 28,096,728,736 bytes and placed all 10,240 experts on device. The 12 GiB host plan admitted 1,122,153,480 pinned and 30,165,000 pageable bytes. The automatic width estimate is 5,888 rows. This run explicitly selected 5,632. The smaller bank gives the runtime room for a larger prompt chunk.
 
 The 262,112-token retrieval prompt contained the two references at positions 4,090 and 131,058. After 46 full chunks and a final 3,040 rows, the model returned “river harp, copper sail” and stopped on token 248046. All seven IDs matched the archived response. The request transferred zero experts. It reached the first token in 35.802 s and finished in 35.860 s. Six decode intervals are too short to establish sustained throughput.
 
 The cold catalog took 37.34 s to compile and load. Readiness took 45.191 s and startup through cleanup took 81.181 s. Tracked device memory reached 26,039,592,984 bytes after generation and returned to zero. At least 5,562 MiB was free on the physical card across the samples. The process group peaked at 12,905,447,424 bytes against its 24 GiB ceiling with no limit or out-of-memory events.
+
+A separate native rollback ran at the same 26.25 GiB limit with 4,096-row prefill, 9,998 device slots and 28,184,468,896 bytes admitted. It returned the same seven IDs. The request uploaded 10,543 experts (18,698,727,424 bytes) and evicted 545. First output took 52.212 s and the request took 52.443 s, compared with 35.802 and 35.860 s for compact. The native process loaded the primed modules in 1.28 s, became ready in 7.625 s and took 60.192 s through cleanup. Its 24 GiB process group peaked at 3,755,454,464 bytes with no limit events. At least 5,426 MiB of GPU memory remained free.
+
+The drivers used the same installed engine with separate monitoring. The native driver also projected remaining prefill time to allow early cancellation. Its primed catalog and the compact driver's cold catalog prevent attributing the process times to the choice of bank.
 
 **Space-time framing.** The smaller expert records make room for both the full bank and the longer attention state. This check establishes capacity and one exact retrieval response at the stated budget.
 
