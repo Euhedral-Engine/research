@@ -601,7 +601,23 @@ Neither maximum-width placement has room for that checkpoint at the stated cap. 
 
 These projections use the real model index and include the 700 MiB GPU reserve and the compact directory and scratch allocations. The checkpoint uses 64,536,576 device bytes plus 11,520 per saved row at these page boundaries. At 64K the starting width was 5,120 rows. At 256K the estimated maximum was 5,888, one 256-row page above the explicit retrieval run. The 64K and 256K plans with one page removed still fall short by 10,833,568 and 40,423,072 bytes respectively. Narrowing prefill can add chunks to an uncached request.
 
-At **24 GiB / 128K**, combining the [mapped head](#mapped-bf16-head-at-24-gib-and-128k) with a checkpoint needs a narrower cut. The planner selects its automatic 6,400 rows before sizing the checkpoint. Only 28,815,712 device bytes remain for a 138,264,576-byte checkpoint, and checkpoint admission would reject that combination. An explicit 6,144 rows still leaves a 49,335,968-byte shortfall. In the indexed CPU check, `batching.prefill-chunk-tokens: 5888` was the widest 256-row step that fit. The 132,366,336-byte checkpoint left 10,776,928 bytes after the reserve. A 5,632-row cut left 70,889,824 bytes. A [5,905-token edited turn](execution.md#prompt-reuse-with-a-mapped-bf16-head) confirmed the 5,888-row plan on the GPU. These limits assume FP8 KV, a 12 GiB host budget and enough configured checkpoint capacity. The [single-tenant option](execution.md#single-tenant-prompt-reuse) is off by default.
+At **24 GiB / 128K**, combining the [mapped head](#mapped-bf16-head-at-24-gib-and-128k) with a checkpoint needs a narrower cut. At `c8e165ce` the planner selected its automatic 6,400 rows before sizing the checkpoint. Only 28,815,712 device bytes remain for a 138,264,576-byte checkpoint, and checkpoint admission would reject that combination. An explicit 6,144 rows still leaves a 49,335,968-byte shortfall. In the indexed CPU check, `batching.prefill-chunk-tokens: 5888` was the widest 256-row step that fit. The 132,366,336-byte checkpoint left 10,776,928 bytes after the reserve. A 5,632-row cut left 70,889,824 bytes. A [5,905-token edited turn](execution.md#prompt-reuse-with-a-mapped-bf16-head) confirmed the 5,888-row plan on the GPU. These limits assume FP8 KV, a 12 GiB host budget and enough configured checkpoint capacity. The [single-tenant option](execution.md#single-tenant-prompt-reuse) is off by default.
+
+#### Automatic prefill with sharing enabled
+
+A local CPU check at `1b530d22` used the exported Qwen4 index. The planner reserved the requested checkpoint while selecting an automatic prefill width. Previously, startup could use the spare memory for prefill and then refuse the checkpoint. The checked candidate chose the widest supported cut that fit both. The model, routing choice, attention format and context stayed fixed. Numeric prefill settings still have to fit as requested.
+
+| Expert bank and context | Device limit (bytes) | Rows with sharing off | Rows with sharing on | Device bytes free before the chosen checkpoint | Checkpoint device bytes | Bytes left |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact, 32K | 25,769,803,776 | 6,912 | 6,400 | 144,281,952 | 138,264,576 | 6,017,376 |
+| Compact, 128K | 26,843,545,600 | 6,656 | 6,144 | 142,602,592 | 135,315,456 | 7,287,136 |
+| Compact with mapped BF16 head, 128K | 25,769,803,776 | 6,400 | 5,888 | 143,143,264 | 132,366,336 | 10,776,928 |
+| Full native with host routing, 32K | 26,485,448,096 | 6,400 | 5,632 | 171,491,328 | 129,417,216 | 42,074,112 |
+| Full native with device routing, 32K | 26,485,571,232 | 6,400 | 5,632 | 171,491,328 | 129,417,216 | 42,074,112 |
+
+The checks used FP8 KV and a 4 GiB checkpoint cap with sharing enabled. The two native limits differ by the 123,136 bytes of device routing metadata. These deliberately tight limits check admission. They are independent of physical card capacity. A restored request needs a full first chunk and at least one suffix token. Optional graph replay can use the host memory left after reserving the checkpoint. A separate boundary test at `9c02c65c` kept a 4,608-row cut at the exact combined host cost and selected a smaller cut with one byte less.
+
+**Space-time framing.** Each 256-token page removed from the first cut reduces the checkpoint by 2,949,120 bytes and also shrinks the prefill workspace. At 24 GiB / 128K, keeping 6,400 rows would leave a 109,448,864-byte deficit. Dropping two pages freed 114,327,552 bytes of workspace and reduced the checkpoint by 5,898,240 bytes. The narrower cut also shortens the reusable prefix and can add a chunk on a long prompt.
 
 #### Installed Qwen4 runtime
 
