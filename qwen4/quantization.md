@@ -1168,7 +1168,34 @@ A separate CPU control fed identical synthetic BF16 inputs to the two packed ref
 
 Each KL uses the original eager BF16 distribution as reference. After forcing `1`, every path assigned at least 99.96% to `7`. On the first step, packing the attention readout changed the NVIDIA winner but kept the original winner. This illustrates why a BF16 readout of the NVIDIA checkpoint cannot stand in for a BF16 model.
 
+To check the n-gram contribution, a separate run kept NVIDIA's routed expert weights, activation quantization and execution path. It supplied only the corresponding original BF16 n-gram rows at the same addresses. With the BF16 readout, the probability of `1` rose from 6.86% to 11.87% and `##` remained first. With packed attention it rose from 49.34% to 63.13% and `1` remained first. The original model with packed attention assigned 63.74% to `1`. Despite the close probabilities for that token, KL over the full vocabulary from the packed original model to the substituted path was 0.40567 nats, up from 0.17625 with NVIDIA's own table.
+
 **Space-time framing.** Layer streaming allowed one full pass to score both attention settings. The reference recomputed the exact causal histories without padding, generation or reuse of KV state. Its runtime includes streaming the weights from storage and is unsuitable as a serving speed comparison.
+
+#### Full BF16 comparison across three conversations
+
+Native agreed with the original BF16 model on **38 of the 41 next-token choices**. The disagreements were the first token of the mechanics response (`Since` versus `When`), the first token of the Spanish response (`Por` versus `Una`) and the verb at Spanish offset 15 (`devuelve` versus `termina`). The earlier two arithmetic positions are excluded throughout. Native and original BF16 chose the same opening token on just one of three prompts (mean KL 0.30190 nats). After at least one forced token they agreed on 37 of 38 positions (mean KL 0.06049).
+
+| Reference → candidate | Same top token | Mean KL | Median KL | p95 KL | p99 KL | Maximum KL | Mean change in teacher NLL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original BF16 → original packed | 39/41 | 0.02774 | 0.00719 | 0.11695 | 0.22567 | 0.25706 | −0.00389 |
+| Original BF16 → NVIDIA BF16 readout | 38/41 | 0.08682 | 0.01457 | 0.38416 | 0.44948 | 0.46209 | −0.00137 |
+| Original packed → NVIDIA packed | 37/41 | 0.05006 | 0.00943 | 0.14839 | 0.42835 | 0.47630 | +0.04976 |
+| Original BF16 → NVIDIA packed | 39/41 | 0.04400 | 0.00835 | 0.16077 | 0.48197 | 0.65927 | +0.04587 |
+| Original packed → native | 38/41 | 0.07485 | 0.01184 | 0.33444 | 0.48373 | 0.57318 | +0.05815 |
+| Original BF16 → native | 38/41 | 0.07816 | 0.01629 | 0.31600 | 0.47313 | 0.52664 | +0.05426 |
+
+All five paths scored the [same frozen positions](#three-new-forced-continuations) over the full vocabulary. KL is directional and the rows cannot be added. Both native and original BF16 picked the teacher token on 30 of 41 steps. Mean teacher NLL was 1.47508 nats on the original and 1.52934 on native.
+
+| Original BF16 → native | Same top token | Mean KL | Maximum KL | Mean change in teacher NLL |
+| --- | ---: | ---: | ---: | ---: |
+| Thermal expansion | 12/13 | 0.04944 | 0.31600 | −0.16475 |
+| Spanish prose | 16/18 | 0.13079 | 0.52664 | +0.04051 |
+| Compact JSON | 10/10 | 0.02075 | 0.14369 | +0.36372 |
+
+The first JSON token alone changed teacher NLL by +3.35052 nats. Both models favored a Markdown fence, but the probability of the requested opening `{"` fell from 2.596% to 0.091%. Omitting that position as a sensitivity check changes the pooled NLL difference from +0.05426 to −0.02815. The primary result keeps all 41 positions. Three short examples cannot establish a general quality ranking or successful free-running JSON.
+
+**Space-time framing.** Each original-model pass streamed one layer at a time and evaluated up to four independent prefixes in both modes before discarding the layer. This reused weights without changing the sequence shape or carrying state between prefixes. The 14 processes took 38.1–44.1 seconds each and recorded 960.2 GB of aggregate reads on the source device. Their 22 GiB process groups reached the memory limit with file cache, without out-of-memory events. The scorer checked each input prefix and the exact bytes of each vocabulary row. Independent FP64 reductions over all 860 directed comparisons differed by at most 1.31 × 10⁻¹⁰ nats due to summation order.
 
 ### Wide prompt boundaries
 
