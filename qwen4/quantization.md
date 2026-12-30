@@ -610,6 +610,21 @@ Native uploaded 10,616 records (18,828,197,888 bytes) and evicted 703. Compact u
 
 The 12 GiB host plan admitted 1,130,689,544 pinned and 21,938,184 pageable bytes for native, versus 1,121,907,720 and 27,422,728 for compact. Process peaks including file cache were 1,694,572,544 and 21,433,110,528 bytes. Neither reached the 22 GiB ceiling. The physical GPU had at least 7,770 and 7,833 MiB free respectively. Both processes confirmed retirement and released all memory claims.
 
+#### Short requests and startup
+
+Two pairs used the installed release with a 24 GiB device limit, a 12 GiB host plan, 32K context, BF16 head and FP8 KV. Both banks processed each 512-token prompt in one chunk. Each process served coding first and then a fresh technical prompt with 84 output tokens. No prefix was reused. The 12 installed modules were primed and unchanged before and after every process. Native ran first in the 84-output pair and compact ran first in the 512-output pair. Every output ID matched the corresponding reference.
+
+| Coding outputs | Bank | Ready (s) | First coding token from launch (s) | Coding request (s) | Coding decode (tokens/s) | Technical request (s) | Technical decode (tokens/s) | Launch through cleanup (s) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 84 | Native | 9.338 | 11.466 | 3.719 | 52.20 | 3.282 | 28.29 | 16.450 |
+| 84 | Compact | 10.504 | 10.694 | 0.841 | 127.57 | 0.821 | 127.48 | 12.277 |
+| 512 | Native | 7.732 | 9.860 | 19.118 | 30.07 | 3.496 | 26.30 | 30.462 |
+| 512 | Compact | 10.155 | 10.334 | 4.174 | 127.93 | 0.836 | 123.77 | 15.269 |
+
+After readiness, compact saved 1.939 and 1.948 s to the first coding token. Charging startup changed the result. In the shorter pair compact led from the first token and finished coding 1.711 s ahead. In the longer pair it trailed by 474 ms at the first token and 8 ms at output 42. It first led at output 43 by about 1 ms and stayed ahead, reaching 432 ms at output 84 and 12.522 s at output 512. Each length ran in one order. The readiness difference moved from 1.167 to 2.422 s, so 43 is specific to that pair.
+
+**Space-time framing.** Loading the whole lossless bank ahead of service removed 8,284 and 784 native record transfers on the shorter sequence of requests, and 8,843 and 528 on the longer one. For the 512-output request, native decode slowed from 53.52 tokens/s between outputs 1 and 84 to 27.72 between 84 and 512. Compact held 128.66 and 127.79 tokens/s in those windows. The four processes peaked between 2.69 and 20.13 GB including file cache. None reached its 22 GiB limit, and the physical GPU retained at least 8,081 MiB free. These runs compare service with a primed module cache. They do not measure first-time kernel compilation.
+
 #### Matching scores and recovering after cancellation
 
 A separate release driver used the same installed backend and engine revision. Both banks held all 10,240 experts. Native used a 25 GiB device budget and compact used 24 GiB. Both used a BF16 head, FP8 KV and an explicit 6,912-row width. Four full chunks and 4,964 final rows covered the 32,612-token retrieval prompt.

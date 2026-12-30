@@ -1714,7 +1714,9 @@ One proposal succeeded 39 times and needed four repairs. Two proposals retained 
 
 **Why the ranking changes.** The first 32 two-proposal attempts matched the [longer trace](#one-and-two-proposals-on-the-same-coding-positions) through position 592. At 593 only two output positions remained. The short run used a singleton costing 320 records. The longer trace tried three rows, retained one and charged 694 records. That 374-record difference turned a 95-record excess into a 279-record saving. At 594 both short speculative runs used a singleton.
 
-**Space-time framing.** The second proposal saved 1.28% of the logical records versus one at this cutoff. This counts a shared expert once per layer and invocation. Physical reads can repeat, and draft work and repair still take time. **Separate timing runs.** Three fresh processes ran ordinary, one proposal and two proposals in that order without the diagnostic copies or injected KV corruption. Each repeated the corresponding audited decisions and terminal state. Decode rates use the 83 outputs after prefill. Target times include submission, completion, singleton work and any repair. They measure host-visible intervals.
+**Space-time framing.** The second proposal saved 1.28% of the logical records versus one at this cutoff. This counts a shared expert once per layer and invocation. Physical reads can repeat, and draft work and repair still take time.
+
+**Separate timing runs.** Three fresh processes ran ordinary, one proposal and two proposals in that order without the diagnostic copies or injected KV corruption. Each repeated the corresponding audited decisions and terminal state. Decode rates use the 83 outputs after prefill. Target times include submission, completion, singleton work and any repair. They measure host-visible intervals.
 
 | Coding, 512 + 84 | Ordinary | One proposal | Two proposals |
 | --- | ---: | ---: | ---: |
