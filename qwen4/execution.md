@@ -834,7 +834,7 @@ An independent replay of the `b5ff035a` file-backed trace joined each ordered ei
 | 353–384 | 24 | 45 | 47 |
 | All 384 | 341 | 1,526 | 2,002 |
 
-Replaying the preceding token's choices generated 119,496 candidates. An online top-ten co-occurrence predictor generated 149,208. Both drew only from previously seen keys. Neither could cover a miss in this trace. A predictor using the next router on current activations can name unseen keys and needs its own test.
+Replaying the preceding token's choices generated 119,496 candidates. An online top-ten co-occurrence predictor generated 149,208. Both drew only from previously seen keys. Neither could cover a miss in this trace. The [activation-based predictor](#predicting-the-next-layer-from-the-current-input) can also name unseen keys.
 
 **Space-time framing.** Earlier reads can remove an exposed wait only if the record is absent and arrives before demand. With perfect advance knowledge, one candidate per layer and four reads outstanding, four host slots cost 7,094,272 bytes. The recorded service intervals allowed 1,024 timely reads. The modeled idle saving was at most 1.808 ms/token overall and 0.585 ms/token in the last 32, before prediction overhead and the ordinary device upload. No prefetch ran during the recorded request.
 
@@ -854,6 +854,40 @@ The replay joined each miss to its own file read and GPU copy. For each token, t
 These counts assume perfect knowledge, the observed service time per record, unlimited parallel reads and no contention from moving work earlier. They count timely completion even when the GPU was already busy. Excluding keys with unknown residency leaves 1,341 reads and 1,046 completed copies. With a hypothetical 100 µs delay before issuing each read, those counts fall to 1,181 and 961.
 
 **Space-time framing.** Read times changed less than available lead. Even with perfect predictions, only 18 of 46 eligible reads in the last 32 steps could complete the upload before demand. A late transfer may still hide some work. The counts alone cannot predict elapsed time.
+
+#### Predicting the next layer from the current input
+
+A private observer on the same `b5ff035a` workload saved the 2,048 BF16 inputs to each of 40 expert routers across 384 decode steps. An offline projection with the same layer's router reproduced all 122,880 ordered top-eight choices, including tie order. The predictor then applied the **next** layer's router to each current input. That yields 14,976 predictions for layers 1–39 with no training on the continuation.
+
+The observer reproduced all 385 emitted IDs and the entire ordered cache demand sequence. The cache comparison failed a stricter check. Among the 2,002 common misses, 424 chose different victims. Layer 13 expert 6 at position 3,986 also missed in the observer run after an eviction 1.994 ms earlier. It hit in the original. The tables use the original history and its own intervals. The observer history is a separate sensitivity check. No timing comparison between runs is valid. The first capture exceeded its guard during the measured request. Precompiling the same catalog and removing duplicate route readbacks allowed the second capture to finish under the original limits.
+
+**From predictions to useful reads.** The top ten covered 76,580 of 119,808 actual expert choices, but only 921 of 1,904 misses with a predecessor. For each prediction, scan the ten in rank order and choose the first expert known to be evicted at the preceding layer's last demand. Skip unknown states. At most one hint per layer survived, giving 4,294 proposed reads and 611 matches to the immediate next layer. Using the recorded time of each matched miss, 457 file reads could finish before demand. Of these, 355 could also complete a GPU upload.
+
+| Prediction rule | Shared slots | Uploads in time | Matches arriving late | Other hints |
+| --- | ---: | ---: | ---: | ---: |
+| First known eviction in top 10 | 1 | 269 | 199 | 2,909 |
+| First known eviction in top 10 | 2 | 355 | 254 | 3,680 |
+| First known eviction in top 10 | 4 | 355 | 256 | 3,683 |
+| Up to two known evictions in all 256 | 4 | 531 | 416 | 20,920 |
+| Up to four known evictions in all 256 | 4 | 486 | 333 | 25,850 |
+
+The slot model uses the recording's median service interval for a hint with no corresponding immediate miss. It holds the original device cache and demand sequence fixed. The two-slot top-ten rule adds 6.53 GB of such traffic at 1,773,568 bytes per record, versus 3.55 GB for all original misses. The independent observer history gave 394 timely uploads, 217 late matches and 3,679 other hints out of 4,290 admissions. The historical policy reads into host memory. The upload counts model what a subsequent transfer could cover.
+
+#### Can a later demand use the predicted record?
+
+A second replay holds the 4,294 top-ten hints fixed and allows the host to retain their payloads. It coalesces duplicate hints, removes each record at first demand and drops the oldest when capacity is exhausted. The clock starts at the first retained hint. A matched read counts as timely when the recorded read duration fits before demand. This optimistic calculation ignores contention and the time to reclaim a slot with a read still in flight.
+
+| Host records retained | Reads issued | Later or immediate matches | Reads in time | Reads without a match before removal |
+| ---: | ---: | ---: | ---: | ---: |
+| Immediate use only | 4,294 | 611 | 457 | 3,683 |
+| 16 | 3,696 | 632 | 503 | 3,064 |
+| 64 | 2,704 | 688 | 576 | 2,016 |
+| 256 | 1,515 | 783 | 687 | 732 |
+| 424 | 1,239 | 816 | 727 | 423 |
+
+At 424 records the replay retained every unique hint until use or the end of the request. It needed 717.16 MiB for record bodies, and 423 records totaling 750,219,264 bytes were never used. The separate observer history gave 728 timely reads with the same 423 unused records. In both histories, repeated hints for a retained record consumed no new slot.
+
+**Space-time framing.** On the original history, all 816 matched reads together occupied 1.302 ms of service per decode step, even counting overlapping intervals in full. Only 1.262 ms per step fit inside the available lead. For scale, raising the diagnostic rate of 30.92 tokens/s by 5% would take 1.540 ms less per step. This model omits the cost of running 39 extra routers per step, handling wrong hints and uploading the records. Leave this policy off for the measured file-backed placement. The measured runtime made no speculative reads.
 
 ### Flash-Next prefix checkpoint sizing
 
