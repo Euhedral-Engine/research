@@ -1155,6 +1155,23 @@ In the same two cold coding orders, target prefill through first-token selection
 
 The geometric mean speedup for measured median decode was 1.406× versus absent and 1.303× versus loaded idle. Request speedups were 1.397× and 1.296×. All eight measured live requests finished faster than their corresponding repeats in either control. For the four measured repeats, the request-relative median curve stayed ahead of absent from outputs 5 and 1 across the two orders, and ahead of idle from outputs 5 and 3. Individual crossover positions varied. Both first live requests finished behind both controls. Launch to first completion was 46.252 and 47.397 s live, versus 45.946 and 46.426 s absent. This fixture supports a warm long-reply candidate. Keep MTP off by default while broader workloads and the two-draft timing run are qualified.
 
+#### Repeat cost in the resident-pair comparison
+
+In the same 512-output coding runs above, each process served a first request, an excluded repeat and four measured repeats. The draft-absent baseline slowed sharply. Both first requests stayed above 127 tokens/s across all four decode quarters. The excluded repeats ended at 92.28 and 61.52 tokens/s. The measured repeats were often slower from the opening quarter.
+
+| Order, arm | First decode (tokens/s) | Excluded repeat (tokens/s) | Median repeat (tokens/s) | First request (s) | Excluded repeat (s) | Median repeat (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary first, no draft | 128.55 | 114.00 | 63.08 | 4.095 | 4.593 | 8.243 |
+| Ordinary first, live draft | 114.02 | 133.31 | 85.79 | 4.611 | 3.943 | 6.094 |
+| Live first, no draft | 128.17 | 94.98 | 57.25 | 4.112 | 5.489 | 9.069 |
+| Live first, live draft | 120.10 | 139.22 | 83.04 | 4.376 | 3.781 | 6.287 |
+
+With no draft, median decode grew by 4.132 and 4.948 s relative to each first request. The summed single-token work intervals grew by the same amounts to millisecond precision. Prefill medians grew by 13.3 and 9.6 ms. These are separately computed medians. Median sampled graphics and memory clocks remained 3,060 and 13,801 MHz. The application intervals include host work and device waits. They do not locate the cause inside either one.
+
+The time to output 84 shows a similar reversal within these longer requests. The first ordinary requests reached it in 0.765 and 0.770 s, versus 1.356 and 1.218 s live. On measured repeats the medians were 1.371 and 1.568 s ordinary, versus 1.062 and 1.077 s live. The resident draft won both repeat comparisons against a slower baseline. A standalone short request has a different terminal boundary. The [fresh 84-output experiment](#fresh-process-online-draft-comparison) also uses a different pair verifier.
+
+#### Short and long response crossover
+
 In the first fresh-process order, live matched all 48 output IDs and kept target placement. Sampled memory clocks held at 13,801 MHz in both processes, with graphics medians of 3,037 MHz unloaded and 3,033.5 MHz live. The median request took 474.347 ms unloaded and 511.052 ms live. Live reached 143.72 tokens/s in the final window against 128.90 unloaded, while its rate across all decode intervals was 116.91 against 128.56. Median prefill time stayed close at 108.013 and 107.706 ms. Live's first 512-row proposal took 50.267 ms at the median, and its second output was available 53.878 ms later. The gap had narrowed to 36.705 ms by output 48. Subtracting only the initial proposal time per live trial leaves 462.785 ms at the median. This is a first-order accounting result with target work and catch-ups held fixed. Reverse order is needed before setting a latency threshold for a shorter reply.
 
 Pairing the 512-output timestamps by repeat ordinal shows why a single latency threshold would overstate the result. Neither first live request led at any output. Both finished behind by 675.050 and 462.670 ms. Removing the first proposal alone while fixing the rest of each request would need 108% and 96% of its measured 625.057 and 482.038 ms. The repeat excluded from timing stayed ahead only from output 301 and 484, respectively. All eight measured repeats finished ahead. The paired median lead persisted from output 1 and 4 in the two orders, but the width of that spread across phases limits a crossover derived from this fixture.

@@ -763,7 +763,24 @@ A guarded native W4A4 trial reproduced the exact refit gate/up codes for experts
 
 A CPU test through the checked artifact reader replaced only that expert’s layer-zero gate/up codes and its session directory checksum. The original directory rejected the replacement bytes, and dropping the override restored the original record and checksum. Independent city and Spanish prompts exposed the expert six times and four times respectively, including one Spanish decode use. The real asynchronous reader admitted the private replacement in one 1,773,568-byte record read. The ordinary startup and stock rollback restored the original record, forced route trace, logits and greedy outputs exactly. Two held-out prompts were each repeated under a second cache condition. The city/tool reply kept all nine tokens and mean forced-token NLL fell from 0.01009 to 0.00265 nats. The Spanish prose reply changed its ninth token in both repeats, and mean forced-token NLL rose from 0.13293 to 0.31588 nats, with maximum conditional KL of 0.62010 nats. All 36 compared score rows changed under the replacement. Retain the native E22 codes. The local expert error improvement did not carry through to both serving prompts.
 
-A separate archive audit examined 80 measured deeper-layer operands from technical and coding runs. The technical history shared 3,972 input tokens with a previous calibration conversation. Excluding common-prefix positions left 45 technical operands and 32 coding operands, all at layers 7 and 24. Three experts met the raw 16 calibration and eight held-out operand counts. Each had only one conversation per side and failed the frozen two-per-side gate. Layer zero had route IDs but no complete new gate/up operands. The strict new-conversation split had one held-out conversation and no calibration conversations. No expert qualified for a fresh rare-decode fit.
+A separate archive audit examined 80 measured deeper-layer operands from technical and coding runs. The technical history shared 3,972 input tokens with a previous calibration conversation. Excluding common-prefix positions left 45 technical operands and 32 coding operands, all at layers 7 and 24. Three experts met the raw 16 calibration and eight held-out operand counts. Each had only one conversation per side and failed the frozen two-per-side gate. Layer zero had route IDs but no complete new gate/up operands. The strict new-conversation split had one held-out conversation and no calibration conversations. No expert qualified for a fresh rare-decode fit on that archive.
+
+### Independent decode coverage
+
+Four standalone requests each produced 512 ordinary greedy tokens, giving 511 decode inputs after the initial prefill. The 2,044 layer-zero rows contain 16,352 ordered expert selections. The calibration prompts covered a Java LRU cache and CPU instructions. The held-out prompts covered a Python sales report and a lighthouse story. The prompts, split and six experts with reference weights were frozen before collection. No prompt positions or speculative proposals contributed.
+
+| Layer-zero expert | Calibration A | Calibration B | Held-out A | Held-out B | Eligible for capture |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 22 | 6 | 17 | 22 | 32 | Yes |
+| 72 | 33 | 10 | 31 | 3 | Yes |
+| 93 | 3 | 1 | 4 | 1 | No |
+| 100 | 1 | 2 | 0 | 1 | No |
+| 116 | 25 | 23 | 48 | 10 | Yes |
+| 159 | 13 | 30 | 1 | 67 | Yes |
+
+The screen requires at least one selection in every conversation, 16 across calibration and eight across held-out requests. Of 256 experts, 132 met the count threshold. Only four of the six prespecified experts qualified. Their 371 contributions occupy 316 distinct request positions. Expert 159 received 67 of its 68 held-out selections from one conversation, so pooled scores need a per-conversation breakdown. Fitting still requires exact input capture, full output replay and agreement on the ordered route IDs and BF16 coefficients.
+
+### Earlier route captures and activation-weighted fits
 
 An independent 4K decode trace recorded 3,072 layer-zero picks across 384 positions. Of 256 experts, 201 appeared and 46 were picked one to three times. Expert 93 had no picks and expert 116 had four. The trace has route IDs without input activations or routing coefficients. The refit capture plan allocated up to 457 mixed rows across two calibration and two held-out conversations, with a route census across the complete prompts and decode windows. Qualifying rare decode experts still requires more prefix-disjoint operands.
 
