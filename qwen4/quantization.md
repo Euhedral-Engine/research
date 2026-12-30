@@ -558,9 +558,9 @@ The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) als
 
 Neither maximum-width placement has room for that checkpoint at the stated cap. The corrected host totals include the 2 MiB directory, persistent readbacks, KV table staging and 16,793,600 bytes for extra retained buffer classes. The pinned portions are 1,121,907,720 and 1,121,989,640 bytes respectively.
 
-**Space-time framing.** Reducing prefill by 512 rows frees 114,327,552 bytes of workspace and cuts the [single-tenant checkpoint](execution.md#single-tenant-prompt-reuse) by 5,898,240 bytes. Each 256-row reduction saves one FP8 KV and index allocation increment. A single increment leaves the checkpoint short by more than 50 MiB in both profiles.
+**Space-time framing.** Reducing prefill by 512 rows frees 114,327,552 bytes of workspace and cuts the [single-tenant checkpoint](execution.md#single-tenant-prompt-reuse) by 5,898,240 bytes. Each 256-row reduction saves one FP8 KV and index allocation increment. A single increment leaves the checkpoint short by more than 50 MiB in both profiles. The server checks confirmed these allocations for [32K](execution.md#prompt-reuse-with-a-compact-bank) and [128K](execution.md#restoring-before-another-full-prefill-chunk) context capacities. The other two checkpoint placements are estimates.
 
-| Projected compact placement | Explicit prefill rows | Available device bytes | Checkpoint bytes | Bytes left |
+| Compact placement with a checkpoint | Explicit prefill rows | Available device bytes | Checkpoint bytes | Bytes left |
 | --- | ---: | ---: | ---: | ---: |
 | 24 GiB at 32K | 6,400 | 144,281,952 | 138,264,576 | 6,017,376 |
 | 24 GiB at 64K | 4,608 | 166,900,064 | 117,620,736 | 49,279,328 |

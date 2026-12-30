@@ -927,6 +927,14 @@ The 6,417-token prompt changed one digit after the checkpoint. A fresh original 
 
 **Space-time framing.** Saving one full cut leaves a 17-token tail to compute for the edit. In this correctness process the ordinary edit took 1,177.338 ms from submission through response and the restored edit took 92.971 ms. These single observations used a primed module cache. An earlier fixture selected an older native package lacking the compact prefill source and failed before admission. The retry kept the test executable unchanged and verified the complete installed package before launch.
 
+#### Restoring before another full prefill chunk
+
+A separate compact-bank test on the same server revision admitted a 12,305-token prompt at 25 GiB with 128K context capacity and 6,144-row prefill. The 26,836,258,464-byte device plan included a 135,315,456-byte checkpoint and left 7,287,136 bytes beyond reserves. The 1,154,962,768-byte host plan included 65,856 checkpoint bytes. The 22 GiB process group, which also counted file cache, reached its limit with 275 maximum-limit events and no out-of-memory event.
+
+The original question returned `2` and EOS. Both the fresh and restored edits returned `3` and EOS. The restore credited 6,144 tokens during the request and at completion. A separate cancellation after the resumed full chunk emitted no tokens. Three captures and six lookups yielded three hits and 18,432 restored tokens. Shutdown released every claim.
+
+**Space-time framing.** The fresh edit computed two 6,144-row chunks and a 17-row tail. Restoring the first cut still left one full chunk and the tail. In this correctness run the fresh edit took 2,194.011 ms and the restored edit took 1,149.422 ms. These are single observations. This compact path does not start the native bank's prepared n-gram reads.
+
 ### One-span n-gram read lookahead
 
 The current Flash owner admits each prefill quantum after predecessor retirement. The n-gram ID calculation and file gather run inside the admitted graph. For a mapped-file prefill, a request already owns the next immutable prompt span and the two preceding token IDs. Those inputs determine the next gather without reading or changing device sequence state. The CPU proof prepares one following span after current gather publication. Each part can retire independently, and the actual next quantum can consume the complete loans only after the predecessor commits and the request, partition, and prior-token context match. Cancellation and a failed predecessor drain accepted work without publishing an eligible gather. The proof used the current pure n-gram calculation and distinct planner with synthetic completion. The actual owner advance and retirement hooks passed 28 CPU tests, including refusal of a late preparation from the previous request. The live graph needs a gate for partial readiness to prevent duplicate reads.
