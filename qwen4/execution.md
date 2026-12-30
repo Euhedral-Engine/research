@@ -1608,6 +1608,22 @@ The first output plus the twelve retained rows matched all 13 ordinary IDs and B
 
 **Space-time framing.** The next proposal needs the rows the target actually committed. Verifying the physical KV overwrite distinguishes a valid repair from merely advancing a counter. Diagnostic copies and injected invalid rows exclude this run from timing comparisons.
 
+#### Matched resident verification at a short output limit
+
+A single runner used the same 512 coding tokens and an 84-output limit for ordinary decoding, one proposal and two proposals. Prefill supplied the first output. After 83 decode rows, every path matched all 84 IDs and BF16 score hashes, the 595 committed hyperconnection row hashes, the three frontiers at 595 and all 141 logical state spans. Across all 3,320 committed layer visits, both verifiers matched the ordinary ordered expert IDs. The one-proposal audit also checked the BF16 coefficients.
+
+| Proposals | Verifier attempts | Singleton steps | Records on retained rows | Extra on discarded rows | Total records | MiB per decode output |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 83 | 26,560 | 0 | 26,560 | 541.25 |
+| 1 | 43 | 1 | 21,043 | 793 | 21,836 | 444.98 |
+| 2 | 32 | 2 | 18,921 | 2,636 | 21,557 | 439.30 |
+
+One proposal succeeded 39 times and needed four repairs. Two proposals retained three, two or one rows on 20, nine and three attempts respectively. That gives 49 accepted proposals and 12 repairs. Across 31 transitions, the next call overwrote the invalidated recursive KV slot. Incorrect window widths and stale windows were refused.
+
+**Why the ranking changes.** The first 32 two-proposal attempts matched the [longer trace](#one-and-two-proposals-on-the-same-coding-positions) through position 592. At 593 only two output positions remained. The short run used a singleton costing 320 records. The longer trace tried three rows, retained one and charged 694 records. That 374-record difference turned a 95-record excess into a 279-record saving. At 594 both short speculative runs used a singleton.
+
+**Space-time framing.** The second proposal saved 1.28% of the logical records versus one at this cutoff. This counts a shared expert once per layer and invocation. Physical reads can repeat, and draft work and repair still take time. Timing requires separate runs with the diagnostic copies and deliberate KV corruption disabled.
+
 ### Tiled QSA selection proof
 
 A CPU merge of local top-512 lists returned the full reference set in ascending block ID order for all 657 selecting rows of the archived layer-3 score fixture, including 16 cutoff ties. It also passed 528 synthetic comparisons through 65,536 visible blocks, including future positions filled with invalid high scores. The ordering used higher score, then lower block ID. The CPU proof clamps scores to match device selection, excludes incomplete and future blocks, and uses recorded scores as input.
