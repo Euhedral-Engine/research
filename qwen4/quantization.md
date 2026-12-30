@@ -929,6 +929,29 @@ Expert 116 supplied 46 of 57 layer-zero contributions. Its error fell from 8.472
 
 A second pass refit the six W48 down projections on the actual W56 SwiGLU activations from the calibration split. It used 87 calibration contributions in layer zero and 12 per expert in the deeper layers. All 89 held-out inputs, routing weights, reference energies and earlier scores stayed fixed. The refit reduced error for each expert, but only expert 116 beat native at 6.365%. Expert 93 reached 10.228%. The four deeper experts ranged from 15.500% to 17.796%, each worse than W56 alone. Keep native experts. Refitting down alone does too little to justify a full conversion at this stride. The screen measures local arithmetic and leaves full-model quality and runtime admission untested.
 
+### Published GSQ expert allocations
+
+Six of the eight [GSQ-RCO allocations](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/5b8788d17dd22efd7ba0b78c05ac2d02ce35a121/tensor-allocation) fit **only if each layer can use its own stride**. The 20 GiB / 32K plan retains BF16 linears and head, host-mapped embedding, 4,096-row prefill, FP8 KV, the routing table and reserve. It leaves 13,663,444,736 bytes for expert records and any additional allocations. These estimates use the 40 text layers with 256 experts each. The released MTP block, n-gram file and other non-expert tensors are outside the replacement.
+
+The calculation uses each projection's actual block type from the allocation and the [GGML block sizes](https://github.com/ggml-org/llama.cpp/blob/74e7f44650e264c311e777cd894e24f9847dc050/gguf-py/gguf/constants.py). Every plane already occupies a multiple of 4 KiB. The margin is before a layer directory, any new workspace and conversion costs. The fixed-stride column instead charges every record at the largest size in that release.
+
+| Allocation | Bank with one stride per layer (bytes) | Margin (MiB) | Fixed-stride margin (MiB) | Released error | Same-format control error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| IQ2_S | 10,078,912,512 | 3,418.476 | −169.524 | 32.851% | 43.123% |
+| Q3_K_XXS | 10,548,674,560 | 2,970.476 | −169.524 | 33.692% | 47.056% |
+| Q2_K_XL | 11,081,351,168 | 2,462.476 | −169.524 | 27.006% | 37.837% |
+| IQ3_XXS | 12,108,955,648 | 1,482.476 | −169.524 | 16.232% | 28.025% |
+| Q3_K | 12,635,340,800 | 980.476 | −4,409.524 | 20.464% | 26.307% |
+| IQ3_S | 13,119,782,912 | 518.476 | −169.524 | 16.232% | 28.025% |
+| Q3_K_XL | 14,793,310,208 | −1,077.524 | −3,289.524 | — | — |
+| Q4_K_S | 16,944,988,160 | −3,129.524 | −4,249.524 | — | — |
+
+The six feasible first-shard headers each had 911 tensor descriptors. Names, types, shapes and byte ranges were checked before reading 72 individual projection slices. The CPU replay used the same 32 coding contributions as the [combined trellis test](#combined-gateup-and-down-records), eight each from layer 7 experts 153 and 227 and layer 24 experts 125 and 198. Error is the square root of summed squared error in route-weighted contributions divided by summed original BF16 energy. All controls used the same BF16 arithmetic boundaries.
+
+The same-format controls encoded each original BF16 projection with the [GGML reference encoder](https://github.com/ggml-org/llama.cpp/blob/74e7f44650e264c311e777cd894e24f9847dc050/ggml/src/ggml-quants.c) at exactly the released type and size. IQ2_XS and IQ2_XXS used uniform importance weights. Other controls omitted importance weights. The release advantage over these controls includes the effects of calibration and fitting. With Q3_K at layer 7, putting the larger plane on down gave 35.227% error under the reference encoder, versus 40.440% on gate or 38.006% on up at the same bytes. At layer 24 the released IQ3_S records scored 16.463% against 18.742% for released Q3_K at the same 1,351,680 bytes per record.
+
+**Space-time framing.** Layer-specific strides save 1,652 MiB of padding for IQ3_XXS. A 32-byte descriptor for each layer would fit in one 4 KiB allocation. Loading these records still requires support for their actual formats and access patterns. On the four sampled experts the two IQ3 releases were byte-identical across all 12 projections. Both beat the 1,327,104-byte refit trellis control (17.286%) and trailed the 1,773,568-byte native control (12.145%) on every expert. The smaller IQ3_XXS bank leaves 964 MiB more room than IQ3_S, but the two allocations differ on 22 of 40 layers, none in this sample. This pilot establishes neither whole-model quality nor serving speed.
+
 ### Mixed bank capacity at 20 GiB
 
 The 5,120 W56 and 5,120 W64 split keeps native down projections. Its projected 16,231,956,480 bytes save 1,840 MiB relative to native, yet exceed the [BF16 budget](#the-20-gib-test-case) by 2,449.52 MiB before directory changes or scratch. Even with all five proposed fixed-weight cuts the shortfall is 310.59 MiB. Encoding the entire split cannot qualify it for this placement.
