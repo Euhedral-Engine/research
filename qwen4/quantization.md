@@ -543,15 +543,18 @@ Neither maximum-width placement has room for that checkpoint at the stated cap. 
 
 #### Installed Qwen4 runtime
 
-A release driver used the reviewed engine at `8edaa2a3` and the verified Linux x86-64 installation. It opened the ordinary model and selected the lossless companion through `model.qwen4-compact-expert-bank`. The run used the BF16 head, FP8 KV, automatic prefill, a 12 GiB host limit and a 700 MiB GPU reserve. Speculation, graph capture and prompt reuse were off. The 22 GiB process limit includes file cache and other process costs outside the engine's host plan.
+A release driver used the reviewed engine at `8edaa2a3` and the verified Linux x86-64 installation. It opened the ordinary model and selected the lossless companion through `model.qwen4-compact-expert-bank`. Both settings used the BF16 head, FP8 KV, automatic prefill, a 12 GiB host limit and a 700 MiB GPU reserve. Speculation, graph capture and prompt reuse were off. The 22 GiB process limit includes file cache and other process costs outside the engine's host plan.
 
 | Device and input + output | Bank | Rows | Kernel load (s) | Ready (s) | First token (s) | Decode (tokens/s) | Request (s) | Start to cleanup (s) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 24 GiB, 32,612 + 128 | Compact | 6,912 | 35.61 | 44.756 | 4.191 | 109.67 | 5.349 | 50.228 |
+| 24 GiB, 32,612 + 128 | Compact, cold catalog | 6,912 | 35.61 | 44.756 | 4.191 | 109.67 | 5.349 | 50.228 |
+| 24 GiB, 32,612 + 128 | Native rollback, primed | 4,096 | 1.32 | 7.716 | 8.657 | 26.29 | 13.487 | 21.315 |
 
-Readiness includes cold kernel compilation and loading. First token and request are timed from request submission. The compact upload of 17,288,704,000 bytes took 3.49 s before the model became ready. The runtime published all 10,240 records, matched the 128 reference IDs and transferred no additional expert records during the request. Tracked live device bytes rose from 23,273,991,704 to 23,630,528,024 as KV pages filled. The guard sampled at least 7,890 MiB free on the physical card. The process memory peak was 18,557,091,840 bytes. Shutdown confirmed the final reader, closed the memory account with no remaining claims and returned tracked device bytes to zero.
+Readiness includes kernel compilation and loading. First token and request are timed from request submission. The compact upload of 17,288,704,000 bytes took 3.49 s before the model became ready. The runtime published all 10,240 records, matched the 128 reference IDs and transferred no additional expert records during the request. Tracked live device bytes rose from 23,273,991,704 to 23,630,528,024 as KV pages filled. The guard sampled at least 7,890 MiB free on the physical card. The process memory peak was 18,557,091,840 bytes. Shutdown confirmed the final reader, closed the memory account with no remaining claims and returned tracked device bytes to zero.
 
-**Space-time framing.** A complete bank shifts device transfers into startup and permits a wider prompt chunk. This first installed check measures both phases. The magnitude of any saving needs a native run with the same binary and settings.
+Setting the companion to `off` in the same executable restored the partial native bank, 10,126 slots and host routing. It matched all 128 IDs, loaded 10,012 records during the request (17,756,962,816 bytes) and closed with zero outstanding claims. The minimum sampled GPU free memory was 7,745 MiB. The native host plan included 1,130,689,544 pinned and 21,938,184 pageable bytes.
+
+**Space-time framing.** A complete bank shifts transfers into startup, permits wider prompt chunks and moves routing to the device. The compact request finished 8.138 s sooner, a 60.3% reduction across those changes. Its cold kernel load took 35.61 s. The first run populated 12 installed module cache entries. Rollback reused the same directory with no new entries. Each process had its own CUDA driver cache. Compare these request times separately from the unequal startup conditions.
 
 #### Projected 256K placement
 
