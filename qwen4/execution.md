@@ -1714,7 +1714,20 @@ One proposal succeeded 39 times and needed four repairs. Two proposals retained 
 
 **Why the ranking changes.** The first 32 two-proposal attempts matched the [longer trace](#one-and-two-proposals-on-the-same-coding-positions) through position 592. At 593 only two output positions remained. The short run used a singleton costing 320 records. The longer trace tried three rows, retained one and charged 694 records. That 374-record difference turned a 95-record excess into a 279-record saving. At 594 both short speculative runs used a singleton.
 
-**Space-time framing.** The second proposal saved 1.28% of the logical records versus one at this cutoff. This counts a shared expert once per layer and invocation. Physical reads can repeat, and draft work and repair still take time. Timing requires separate runs with the diagnostic copies and deliberate KV corruption disabled.
+**Space-time framing.** The second proposal saved 1.28% of the logical records versus one at this cutoff. This counts a shared expert once per layer and invocation. Physical reads can repeat, and draft work and repair still take time. **Separate timing runs.** Three fresh processes ran ordinary, one proposal and two proposals in that order without the diagnostic copies or injected KV corruption. Each repeated the corresponding audited decisions and terminal state. Decode rates use the 83 outputs after prefill. Target times include submission, completion, singleton work and any repair. They measure host-visible intervals.
+
+| Coding, 512 + 84 | Ordinary | One proposal | Two proposals |
+| --- | ---: | ---: | ---: |
+| First draft call (ms) | — | 421.445 | 436.713 |
+| Later draft calls in total (ms) | — | 113.693 | 172.779 |
+| Target (ms) | 651.884 | 487.757 | 472.342 |
+| Repair portion of target (ms) | 0 | 1.128 | 3.467 |
+| Decode (tokens/s) | 127.31 | 81.13 | 76.71 |
+| Request (ms) | 772.045 | 1,143.973 | 1,201.979 |
+| Startup through response (s) | 37.647 | 38.206 | 41.857 |
+| Startup through cleanup (s) | 37.802 | 38.322 | 41.992 |
+
+Two proposals saved 15.414 ms of target work versus one and added 74.355 ms of draft work. The request took 58.006 ms longer. Replacing each first draft call with that path's later mean of 2.707 or 5.574 ms would put one proposal 46.811 ms ahead of ordinary and two just 1.206 ms ahead. This estimate holds every other cost fixed. Only the [separately warmed coding request](#a-short-coding-turn-after-512-outputs) measures a real repeat with the resident one-proposal draft. Keep ordinary for first requests and leave two-proposal drafting off.
 
 ### Tiled QSA selection proof
 
