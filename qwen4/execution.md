@@ -770,6 +770,23 @@ For smaller device budgets the native planner can also map the BF16 output head,
 
 The [compact plan](quantization.md#optional-expert-companion) reuses its upload ring in two phases. The maximum-width profiles leave insufficient device memory for an additional prefix checkpoint.
 
+#### Demand-filled banks at 16 and 18 GiB
+
+The installed release driver at `8edaa2a3` ran the same 3,964-token prompt twice per process with 128 outputs each time. At 20 GiB of device memory both runs used 7,704 device slots, 4,096-row prefill, FP8 KV, a 64 MiB upload ring and host routing. The host limit was the only setting that changed. Prompt reuse was off. All four requests matched all 128 archived IDs.
+
+| Host limit | RAM slots | Request | Expert uploads to GPU | Process storage reads (bytes) | First output (s) | Decode (tokens/s) | Request (s) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 16 GiB | 9,036 | First | 10,704 | 16,869,281,792 | 3.136 | 26.96 | 7.847 |
+| 16 GiB | 9,036 | Repeat | 4,819 | 393,732,096 | 0.935 | 31.07 | 5.023 |
+| 18 GiB | 10,240 | First | 10,704 | 16,793,108,480 | 3.102 | 33.19 | 6.929 |
+| 18 GiB | 10,240 | Repeat | 4,819 | 0 | 0.918 | 25.84 | 5.832 |
+
+Neither process uploaded an expert before readiness. At 18 GiB, the entire bank could be cached on the host and the repeat recorded no storage bytes. The GPU still needed 8,546,824,192 bytes of expert uploads on each repeat. Linux `/proc/self/io` reports storage reads for the whole process. The OS page cache can satisfy file requests without increasing that counter. This run cannot establish how many logical expert reads reached the file layer.
+
+**Space-time framing.** The host cache fills records on demand but reserves their memory up front. At readiness, the anonymous mappings matching the expected arena sizes already had 16,025,964,544 and 18,161,340,416 bytes resident. Those sizes alone cannot establish which records are valid. The processes peaked at 17,773,346,816 and 19,872,407,552 bytes, below the 24 GiB process limit. Both released all claims.
+
+Readiness took 12.097 and 12.340 s. Total time through cleanup was 25.821 and 25.885 s in one pair. Each arm won a different request. The evidence supports the change in host capacity and storage activity. It gives no repeatable speed advantage for 18 GiB.
+
 #### Running with a 7 GiB device budget
 
 The installed candidate at `8edaa2a3` served a 51-token Spanish prompt and matched all 60 reference IDs through the stop token (248046) at a 64-token ceiling. The 32K setting was the context capacity. This used an RTX 5090 with a software budget of 7 GiB and at least 25,482 MiB physically free. It does not establish support on a different GPU with 7 GiB of physical memory.
