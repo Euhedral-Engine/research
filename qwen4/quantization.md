@@ -667,12 +667,14 @@ A CPU screen combined the existing W56 gate and up planes with the W48 down plan
 
 Each row below pools the squared errors of routed expert contributions relative to their BF16 reference energy, then takes the square root. The two groups use their own frozen inputs. The screen uses CPU weight-only projections with BF16 boundaries.
 
-| Held-out contributions | Native | W56 gate/up only | W48 down only | Both |
-| --- | ---: | ---: | ---: | ---: |
-| Layer 0, city tool and multilingual prose, 57 contributions | 8.487% | 7.776% | 7.319% | 6.571% |
-| Layers 7 and 24, coding, 32 contributions | 12.145% | 13.299% | 16.679% | 17.337% |
+| Held-out contributions | Native | W56 gate/up only | W48 down only | Both | Both with refitted down |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Layer 0, city tool and multilingual prose, 57 contributions | 8.487% | 7.776% | 7.319% | 6.571% | 6.478% |
+| Layers 7 and 24, coding, 32 contributions | 12.145% | 13.299% | 16.679% | 17.337% | 17.286% |
 
-Expert 116 supplied 46 of 57 layer-zero contributions. Its error fell from 8.472% native to 6.454% combined. Expert 93 went from 9.099% to 10.416%. All four deeper records lost to W56 gate/up alone. Reject the direct combination of the existing encodes. Their down projections were fitted using a different activation distribution from the W56 intermediates. A matched calibration can test that explanation. The byte projection excludes runtime admission and the results do not establish model-level quality.
+Expert 116 supplied 46 of 57 layer-zero contributions. Its error fell from 8.472% native to 6.454% combined. Expert 93 went from 9.099% to 10.416%. All four deeper records lost to W56 gate/up alone. The down projections in that comparison used calibration activations from a different gate and up path.
+
+A second pass refit the six W48 down projections on the actual W56 SwiGLU activations from the calibration split. It used 87 calibration contributions in layer zero and 12 per expert in the deeper layers. All 89 held-out inputs, routing weights, reference energies and earlier scores stayed fixed. The refit reduced error for each expert, but only expert 116 beat native at 6.365%. Expert 93 reached 10.228%. The four deeper experts ranged from 15.500% to 17.796%, each worse than W56 alone. Keep native experts. Refitting down alone does too little to justify a full conversion at this stride. The screen measures local arithmetic and leaves full-model quality and runtime admission untested.
 
 ## Split prefill check
 
