@@ -810,6 +810,15 @@ These are CPU placement and loader checks. With 4,096 rows both budgets lead to 
 
 **Space-time framing.** The two PLE projections occupy 32 and 8 MiB. A staging ring with four 32 MiB slots would use 88 MiB more than keeping both resident. A one-slot ring could save 8 MiB. At exactly 6,355,197,344 bytes that alternative suggested staging both projections with 16 expert slots. The loader rejected it. The n-gram tables still used file access with a 48 GiB host budget.
 
+The same installed release then served the 51-token Spanish prompt at both 2,048-row settings on an RTX 5090. Both matched all 60 output IDs through EOS. The context lengths below are configured capacities. Both runs had at least 26,425 MiB of free memory on the physical card.
+
+| GPU budget and capacity | GPU slots | Host slots | Ready (s) | First output (s) | Decode (tokens/s) | Request (s) | Evictions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6 GiB at 32K | 60 | 6,052 | 14.524 | 1.088 | 9.98 | 7.002 | 22,428 |
+| 7 GiB at 128K | 27 | 6,052 | 11.297 | 1.070 | 10.12 | 6.899 | 22,461 |
+
+Both runs started with zero uploads, then counted 22,488 device misses, zero device hits and 39,883,997,184 bytes uploaded. The [408-slot run](#running-with-a-7-gib-device-budget) on the same prompt needed only 11,093 uploads. The counters do not measure expert file reads. Kernel loading took 1.45 and 1.49 s. The 22 GiB process groups peaked at 16,807,481,344 and 14,365,724,672 bytes, including file cache, with no limit events. Tracked device allocations returned to zero after the final reader retired.
+
 #### Which expert reads can previous routes predict?
 
 An independent replay of the `b5ff035a` file-backed trace joined each ordered eight-expert demand to its resident or absent result. It covered the 384 decode steps after the initial output on the 3,964 + 385 fixture, with 7,704 device slots, FP8 KV and no expert RAM tier. A key identifies both the layer and the expert.
