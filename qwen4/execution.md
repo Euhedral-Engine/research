@@ -1486,6 +1486,21 @@ For each run, keep prefill and the time outside all draft and target intervals. 
 
 **Space-time framing.** Only two estimates beat ordinary. The signs stayed the same when charging the first verifier at the later accepted mean, using all later attempts or the accepted median for subsequent work, and using the ordinary run's final two steps. The first coding control decoded at 113.35 tokens/s versus 128.81 and 128.85 in the other orders. Better selection alone looks insufficient at these costs. This is a sensitivity calculation. A different trajectory can change verifier traffic, and actual warm draft calls can cost less.
 
+#### DFlash2 selection at fixed positions
+
+The first coding run left a tape of committed target features. Replay its 37 actual two-proposal positions twice per policy, resetting the draft cache between the cold and warm passes. Each worker had the same 592 committed rows through the final position. Count the first proposed token if correct and the second only when both matched in order. Cold and warm choices agreed within each policy. Learned selection reproduced every live retained count.
+
+| Selection | Zero matches | One match | Two matches | Matched prefix tokens | Cold first proposal (s) | Warm median selector (ms) | All warm proposals (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Logit argmax | 10 | 13 | 14 | 41/74 | 15.583 | 0.0123 | 184.560 |
+| Learned | 10 | 10 | 17 | 44/74 | 15.276 | 0.2192 | 177.934 |
+
+The learned selector gained one match at positions 512 and 582, gained two at 516 and lost one at 592. After the first change, an online argmax run could visit different positions. The matched counts describe only these fixed inputs.
+
+**Space-time framing.** The draft worker reserved 1,883,242,496 bytes at peak in both runs. The warm selector events alone totaled 0.483 and 8.254 ms. The full proposal round trips include other work and each policy ran in one process order. The shorter total for learned selection cannot establish a selector speedup.
+
+The ordinary coding request took 886.233 ms. Holding the original live prefill, target and other costs at 687.251 ms leaves 198.982 ms for proposals. Both warm sums fit by 14.422 and 21.048 ms. The complete standalone replay windows, including feeding the saved features, took 199.533 and 191.493 ms. Small differences in the rest of the path can consume this margin. Use a live warm comparison before deciding whether to train or change the selector.
+
 #### Host and resident one-draft verification
 
 A private execution check ran ordinary, host-planned and device-resident verification in the same binary on 512 coding inputs and 84 outputs. Each verifier call checked the current token and one live prediction. The resident path used the existing singleton expert kernels twice in order. It read the same complete bank for both rows and reused the workspace after the first row's consumers.
