@@ -1095,17 +1095,19 @@ The post-coding inventory has 16 free slots and 130 missing keys outside the 20 
 
 The first two requests and the 24 GiB placement stayed fixed. The third request used a 512-token technical prompt and generated 512 tokens with device argmax. Its first 479 input IDs matched the opening 32K prompt. It shared only 16 leading IDs with the immediately preceding coding prompt. Prompt checkpoints were off. This changes the continuation and length while retaining substantial input overlap with the first request.
 
-| Ordinary first | Ordinary | Hybrid, 20 layers |
+| Ordinary → hybrid, 20 layers | Ordinary first | Hybrid first |
 | --- | ---: | ---: |
-| Decode (tokens/s) | 27.28 | 40.65 |
-| Coding completion to first output (s) | 0.312 | 0.392 |
-| Coding completion to technical completion (s) | 19.044 | 12.964 |
-| All three requests with gaps (s) | 51.836 | 45.716 |
-| Startup through cleanup (s) | 84.892 | 79.963 |
+| Decode (tokens/s) | 27.28 → 40.65 | 27.29 → 42.57 |
+| Coding completion to first output (s) | 0.312 → 0.392 | 0.317 → 0.387 |
+| Coding completion to technical completion (s) | 19.044 → 12.964 | 19.041 → 12.393 |
+| All three requests with gaps (s) | 51.836 → 45.716 | 51.738 → 45.126 |
+| Startup through cleanup (s) | 84.892 → 79.963 | 94.176 → 80.775 |
 
-Both processes matched the 1,152 reference IDs. Neither read full score rows back to the host. Hybrid activation filled 37 records in the same 20-layer plan and took 77.51 ms. It delivered the first token 80.50 ms later and led from output seven through completion. Including activation, it finished 6.080 s earlier. Both processes transferred five records during the last decode and none during the last prefill. The hybrid retained 11 free slots and confirmed all 5,120 pins at the final reader after 511 decode steps. This order did not exercise eviction.
+All four processes matched the 1,152 reference IDs without reading full score rows back to the host. Hybrid activation filled 37 records in the same 20-layer plan and took 77.51 and 80.80 ms. The first output arrived 80.50 and 69.78 ms later. Hybrid led continuously from outputs seven and six, saving 6.080 and 6.648 s by completion. The larger process difference in the second order includes variation before the first request.
 
-**Space-time framing.** Charging fills and graph installation to the follow-up exposes the first-token cost of avoiding host decisions on 20 layers per decode step. More generated tokens give that saving more chances to offset activation. Reverse order and a prompt with less overlap need separate checks.
+Each run transferred five records during the last decode and none during the last prefill. None of those five was among the 37 optional fills. Hybrid spent 65,622,016 bytes on fills to keep 5,120 experts pinned, including the ones that never ran in this request. Both hybrid runs retained 11 free slots and confirmed all pins at the final reader after 511 decode steps. Neither exercised eviction.
+
+**Space-time framing.** Completing whole layers moves 20 routing decisions per step onto the GPU. Activation pays for fills and graph installation before the first output. The technical continuation recovered that cost early in both orders. The same prompt in reverse order still shares 479 tokens with the opener.
 
 #### How much can a fill budget buy?
 

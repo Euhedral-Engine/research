@@ -576,6 +576,24 @@ Native rollback at 128K matched all 64 IDs, used 10,093 slots and loaded 10,436 
 
 Both 128K arms started with the same 12 installed modules. Compact took 4.294 s longer to become ready and saved 13.183 s on the request (42.0%) and 8.880 s through cleanup. This single pair compares the placements each bank can achieve at 25 GiB. It includes different chunk widths and routing paths.
 
+#### Matching scores and recovering after cancellation
+
+A separate release driver used the same installed backend and engine revision. Both banks held all 10,240 experts. Native used a 25 GiB device budget and compact used 24 GiB. Both used a BF16 head, FP8 KV and an explicit 6,912-row width. Four full chunks and 4,964 final rows covered the 32,612-token retrieval prompt.
+
+The driver recorded each BF16 vocabulary row before masking, then supplied the reference token. Across positions 32,611 through 32,617, all 1,738,240 finite words matched bit for bit (seven rows of 248,320). Each reference ID, including the stop token, was the unique maximum of the corresponding row. The two position-tagged files had SHA-256 `2ffa55422339a4299eebc9add9dcac54f99e721386ff008880fd7a1888bae0e0`.
+
+In the same compact runtime, a different 32,612-token prompt exercised two cancellations and a fresh retry with prefix reuse off.
+
+| Stop point | Prompt rows completed | Output IDs | Decode rows | Result |
+| --- | ---: | ---: | ---: | --- |
+| First prefill chunk | 6,912 | 0 | 0 | Canceled |
+| First output | 32,612 | 1 | 0 | Canceled after the reference first token |
+| Fresh retry | 32,612 | 128 | 127 | Matched every archived ID |
+
+Both processes closed with zero outstanding memory claims. The controls cover one retrieval trajectory and two specific cancellation boundaries. Only the compact process performed the extra requests.
+
+**Space-time framing.** Holding the prompt partitions and device routing fixed isolates reconstruction of the packed scales. Checking retirement at both points tests whether a new request can reuse the workspace after the previous readers stop.
+
 #### Projected 256K placement
 
 The 262,144-token geometry reserves 3,084,630,880 bytes for KV, indexer and recurrent state. At fixed 5,632-row prefill, the native full bank requires 28,956,778,144 planned device bytes and the compact bank requires 28,096,728,736. These totals include the 1 GiB runtime allowance and 700 MiB GPU reserve. The 820.21 MiB saving accounts for 12 MiB of additional compact device allocations.
