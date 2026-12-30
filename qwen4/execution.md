@@ -1521,17 +1521,21 @@ In a separate timing run, idle took 760.760 ms at 127.74 tokens/s with 649.709 m
 
 The next test changed the second request. After 512 coding outputs it admitted a different 512-token technical prompt for 84 outputs, without reusing a prefix. Both paths matched the technical IDs, all 84 committed BF16 score hashes in the diagnostic run and 141 final state regions. The resident draft rewound before the technical prompt. It accepted 36 of 47 proposals and required 11 repairs. The timed run followed the same proposal and repair sequence with diagnostic copies disabled.
 
-| Ordinary first | Ordinary | Resident one-draft |
-| --- | ---: | ---: |
-| Initial coding request (s) | 4.133 | 5.400 |
-| Technical prefill (ms) | 108.966 | 125.768 |
-| Technical target work (ms) | 648.335 | 621.095 |
-| Technical proposals (ms) | 0 | 186.303 |
-| Technical decode (tokens/s) | 128.00 | 102.77 |
-| Technical admission to response (ms) | 757.388 | 933.394 |
-| Startup to second response (s) | 46.508 | 54.713 |
+The first order ran ordinary then resident, and the second ran resident then ordinary. A separate loaded-idle control used the draft for the initial coding request, rewound its state, and left its weights in memory without proposing on the technical request.
 
-**Space-time framing.** The resident verifier saved 27.240 ms of target work. Its first proposal took 3.272 ms after rewinding and the next 46 together took 183.031 ms. Including prefill and admission, only 0.219 ms per proposal was available for parity. Each took 3.964 ms on average. The request finished 176.006 ms later. The resident process also ran the initial coding request more slowly than the two earlier resident processes. This first order alone cannot separate run variation from a prompt effect.
+| Mode | Initial coding (s) | Technical prefill (ms) | Target (ms) | Draft (ms) | Decode (tokens/s) | Technical turn (ms) | Launch to second response (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First order, ordinary | 4.133 | 108.966 | 648.335 | 0 | 128.00 | 757.388 | 46.508 |
+| First order, active | 5.400 | 125.768 | 621.095 | 186.303 | 102.77 | 933.394 | 54.713 |
+| Reverse, active | 4.456 | 109.705 | 530.859 | 117.296 | 128.03 | 757.990 | 48.346 |
+| Reverse, ordinary | 4.150 | 107.670 | 650.607 | 0 | 127.56 | 758.355 | 47.468 |
+| Loaded idle | 4.367 | 106.552 | 653.305 | 0 | 127.03 | 759.931 | 46.552 |
+
+The idle control recorded exactly the 277 draft calls made during coding. The draft frontier stayed at zero for the technical request and its separate diagnostic replay. The replay ran after the timer and reproduced all 84 score hashes, IDs and 141 logical state regions. Its 850 ms of diagnostic work is excluded.
+
+**Space-time framing.** The resident verifier saved 27.240 ms of target work in the first order. Including prefill and admission, it had room for 0.219 ms per proposal to tie. The actual mean was 3.964 ms and the turn finished 176.006 ms later. Both phases of that process ran more slowly, for an unresolved reason. In reverse order the verifier saved 119.748 ms on the target and spent 117.296 ms proposing. Each proposal used 2.496 of the available 2.503 ms. It was behind at output 83 and ahead by just 0.365 ms at 84. Loaded idle finished within 2 ms of both reverse arms.
+
+The draft slowed the initial request and launch through the second response in both orders. Short coding repeats benefited once the draft was warm, but the fresh technical turn showed no reproducible gain over ordinary or idle. Keep native speculation off by default.
 
 #### One and two proposals on the same coding positions
 
