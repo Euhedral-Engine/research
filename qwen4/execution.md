@@ -1162,7 +1162,7 @@ A held-out run followed canonical activation with a separate 512-token coding pr
 
 #### Activating a plan for a coding request
 
-A private CPU gate selected layers from the retired owner's logical inventory using explicit fill, pin and free-slot limits. It recovered the 20-layer, 52-fill plan from the canonical inventory without a fixed layer mask. The replay reconstructed physical slot order and generations. At 20 GiB the archive establishes only that all 7,704 slots were occupied. A synthetic spread of those records could not fill a layer when no slot was free.
+A private CPU gate selected layers from the retired owner's logical inventory using explicit fill, pin and free-slot limits. It recovered the 20-layer, 52-fill plan from the canonical inventory without a fixed layer mask. The replay reconstructed physical slot order and generations. At 20 GiB the archive establishes only that all 7,704 slots were occupied. A synthetic spread of those records could not fill a layer when no slot was free. A later [owner query at 20 GiB](#complete-layers-at-20-gib) checked the actual logical keys after two requests.
 
 In the same mutable shard turn, the gate checks the current free-list head and owner and slot identities before reserving a fill. Twelve new controls and 15 existing shard tests passed. They covered ordinary demand taking the last free slot, stale ownership, cancellation after partial progress and a submitted copy awaiting retirement. One 20-layer plan used 162,928 bytes of host vector payload before transient allocations.
 
@@ -1339,9 +1339,24 @@ The measured 20-layer plan protected 5,120 experts. Its timing runs left 5,006 o
 | 24 GiB / 128K | 128,000 + 64 | 9,487 | 29,249 | 19,762 | 0 | 17 |
 | 24 GiB / 128K | 128,000 + 512 | 9,487 | 29,352 | 19,865 | 0 | 17 |
 
-Each ordinary native cache started empty. Every upload succeeded and each eviction removed one resident record. Subtracting evictions from uploads gives the occupied slots. At 20 GiB the [16 and 18 GiB host plans](#demand-filled-banks-at-16-and-18-gib) agreed on these counts. The first request already filled the cache. The counters do not identify which layers were complete. There could have been none.
+Each ordinary native cache started empty. Every upload succeeded and each eviction removed one resident record. Subtracting evictions from uploads gives the occupied slots. At 20 GiB the [16 and 18 GiB host plans](#demand-filled-banks-at-16-and-18-gib) agreed on these counts. The first request already filled the cache. These counters alone cannot identify which layers were complete.
 
 **Space-time framing.** With no free slots, the 37 additional fills used after coding would displace ordinary records. Even the [largest planned native bank at 24 GiB / 128K](quantization.md#full-native-decode-with-a-narrower-prefill) has 10,003 slots, enough for at most 19 complete layers with either ordinary allowance. A smaller graph or a reduced allowance would need its own eviction and latency checks. The measured 20-layer gain applies to the 24 GiB / 32K placement.
+
+##### Complete layers at 20 GiB
+
+**No layer was complete after either request.** A private observer at `8edaa2a3` queried the cache owner after each 3,964 + 128 request retired, with a 20 GiB device limit, 18 GiB host limit, 32K context and 4,096-row prefill. It neither pinned nor filled records. At both boundaries all 7,704 slots were ready, none were free and no reads, readers, writes or leases were outstanding. Each of the 40 layers was missing between 10 and 162 of its 256 experts.
+
+| Request | Uploads during request | Evictions during request | Ready keys at end | Complete layers |
+| --- | ---: | ---: | ---: | ---: |
+| First | 10,704 | 3,000 | 7,704 | 0 |
+| Same prompt again | 4,819 | 4,819 | 7,704 | 0 |
+
+Both requests reproduced the archived 128 IDs, one 3,964-row prefill and 127 singleton decodes. The cumulative counts agreed with the [earlier host-cache run](#demand-filled-banks-at-16-and-18-gib). Exactly 7,700 logical keys were present at both boundaries. Layer 15 had four different experts on the second snapshot. Thus the same per-layer counts can hide a different set of resident experts. The snapshots cannot recover the identities in the earlier run or show whether a given key stayed resident between observations.
+
+The first launcher refused the run when the module cache grew from 12 to 22 entries after a path change. All ten additions matched earlier compiled images byte for byte after the key-dependent checksum. The repeat held all 22 filenames and hashes fixed and checked GPU identity before and after. Only the repeat qualified. There is no timing comparison.
+
+**Space-time framing.** Even layer 30, the closest to complete, would need ten fills and ten evictions at this boundary. Summing the smallest deficits gives a lower bound of 49 fills for four layers, 145 for ten and 387 for twenty. Ten layers would move at least 245.25 MiB of expert records. With no free slot, a policy that preserves every ordinary record must stay on the host routing path.
 
 #### Full native routing on the same three requests
 
