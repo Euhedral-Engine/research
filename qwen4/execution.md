@@ -829,6 +829,23 @@ Replaying the preceding token's choices generated 119,496 candidates. An online 
 
 **Space-time framing.** Earlier reads can remove an exposed wait only if the record is absent and arrives before demand. With perfect advance knowledge, one candidate per layer and four reads outstanding, four host slots cost 7,094,272 bytes. The recorded service intervals allowed 1,024 timely reads. The modeled idle saving was at most 1.808 ms/token overall and 0.585 ms/token in the last 32, before prediction overhead and the ordinary device upload. No prefetch ran during the recorded request.
 
+#### Time available for next-layer reads
+
+The replay joined each miss to its own file read and GPU copy. For each token, time starts at the last recorded expert demand of the preceding layer and ends at the missing expert’s first demand. There were 98 misses in layer zero with no such opportunity. Among the other 1,904 misses, 1,807 keys were known to be evicted at the decision point. The earlier events left the other 97 unknown.
+
+| Decode steps | Misses with a predecessor | Median lead (µs) | Median read (µs) | Median read through copy retirement (µs) | Reads finished in time | Reads and copies finished in time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1–32 | 544 | 1,250 | 605 | 740 | 437 | 419 |
+| 33–128 | 668 | 1,018 | 588 | 809 | 498 | 383 |
+| 129–256 | 455 | 697 | 549 | 773 | 291 | 192 |
+| 257–352 | 191 | 678 | 519 | 739 | 141 | 80 |
+| 353–384 | 46 | 643 | 511 | 751 | 34 | 18 |
+| All 384 | 1,904 | 996 | 567 | 769 | 1,401 | 1,092 |
+
+These counts assume perfect knowledge, the observed service time per record, unlimited parallel reads and no contention from moving work earlier. They count timely completion even when the GPU was already busy. Excluding keys with unknown residency leaves 1,341 reads and 1,046 completed copies. With a hypothetical 100 µs delay before issuing each read, those counts fall to 1,181 and 961.
+
+**Space-time framing.** Read times changed less than available lead. Even with perfect predictions, only 18 of 46 eligible reads in the last 32 steps could complete the upload before demand. A late transfer may still hide some work. The counts alone cannot predict elapsed time.
+
 ### Flash-Next prefix checkpoint sizing
 
 The promoted Flash-Next path starts a fresh sequence for each request and reports zero cached prompt tokens. The generic host prefix cache is opened by a different generation path. A Flash-Next checkpoint must restore the GDN recurrence and convolution for all 30 GDN layers, PLE convolution and n-gram history, the QSA compressed keys and partial block tails, and the ten FP8 KV frontiers together.
@@ -1561,6 +1578,14 @@ The host frontier can now publish a repaired one- or two-row prefix from a three
 A separate QSA byte-layout replay covered both tail slots, all four start positions within an index block, and each of the three retained lengths. It matched all 48 cases and 120 continuation rows, and detected 16 cases with a required operation omitted. The proposed device plan reuses the two existing tail slots. At a start position two rows into the block, it saves one 256-byte raw key per QSA layer before projection scratch is reused. Retaining only the first input at that position also restores the two preceding keys from the committed tail. Across ten layers these copies total 2,560 bytes to save and a conditional 5,120 bytes to restore. The isolated Rust build passed 22 QSA descriptor checks and 14 host tracker checks. A host execution of the pinned CUDA tail and pooling bodies passed all 48 cases, 192 continuation rows, and 16 omitted-operation negatives. The GDN and n-gram operation lists passed 33 focused Rust tests across checkpoint layout, recurrence, and history copies. The CPU proofs covered layout and host tracking.
 
 A private live grouped-resident verifier compared each retained final hyperconnection row with the ordinary singleton reference. Each row covered 16,384 raw BF16 bytes. It matched the one-row repair at anchor 515, the two-row repair at 519, and the three-row full accept at 512, including a second full accept in the same owner. All retained score rows and logical state matched their ordinary references. Owner readback refused an old generation, an unrelated owner, and a width reaching into discarded rows. The repeated full accept matched at the same logical frontier even when the physical QSA slot changed. No draft model was loaded for this proof. The full resident native two-draft trajectory and matched throughput remain open.
+
+#### Five live two-proposal checks
+
+A separate resident run loaded the native draft. It took the actual 512 shifted coding inputs and then consumed only the confirmed target rows from each preceding visit. At positions 512, 515, 516, 519 and 521 the target retained 3, 1, 3, 2 and 3 rows. The two repairs discarded three rows in total. The final target frontier was 524. The last draft call read only through 521, leaving three newly committed rows for a possible next call.
+
+The first output plus the twelve retained rows matched all 13 ordinary IDs and BF16 score hashes. All 15 speculative score hashes, including the discarded rows, matched the archived two-proposal reference. The run checked the retained hyperconnection rows and logical state against ordinary execution at each cut. Before each of the four continuing calls, the diagnostic replaced the discarded recursive draft KV row with invalid data. Each call overwrote that row with finite keys and values and preserved the earlier prefix bit for bit.
+
+**Space-time framing.** The next proposal needs the rows the target actually committed. Verifying the physical KV overwrite distinguishes a valid repair from merely advancing a counter. Diagnostic copies and injected invalid rows exclude this run from timing comparisons.
 
 ### Tiled QSA selection proof
 
