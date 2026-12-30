@@ -106,7 +106,16 @@ A native layer-zero comparison reproduced the archived BF16 control and exact W8
 
 A guarded serving pilot enabled INT8 Z at layer zero only for the 33-row prompt and kept BF16 for the singleton. Both arms used FP8 KV and all 10,240 experts with no expert transfers. Both BF16 score rows matched the sealed reference bytes. The pilot recorded one eligible INT8 launch and the same two forced IDs, 16 and 22. The top token also agreed. Independent recomputation from the raw logits measured 0.824250 nats of BF16-to-INT8 KL at the final prompt row against a 0.02-nat gate. Token 2 probability fell from 28.975% to 0.775%. The next forced row measured 0.000067 nats. Keep BF16 for Z. The cause of the prompt disparity and quality across longer contexts remain open.
 
-A native layer-zero QKV-only screen ran INT8 weight and activation arithmetic for the 33 prefill rows. The CPU integer reference matched packs, scales, padded accumulators and the BF16 epilogue. Native BF16 reproduced the archived projection, FIR, recurrence and output. Across two independent candidate replays, full FP32 checkpoints matched each other byte for byte. Candidate GDN output error was 1.414% relative L2 across prefill. The next singleton computed the same BF16 QKV bytes as baseline and still had 0.783% output error. The full FP32 state differed from baseline by 1.878% after prefill and 1.864% after the forced step. Restoring the baseline FIR and state before the singleton recovered the complete native forced state and output. This is a carried-state operator result. End-to-end QKV quality remains open.
+A native layer-zero QKV-only screen ran INT8 weight and activation arithmetic for the 33 prefill rows. The CPU integer reference matched packs, scales, padded accumulators and the BF16 epilogue. Native BF16 reproduced the archived projection, FIR, recurrence and output. Across two independent candidate replays, full FP32 checkpoints matched each other byte for byte. Candidate GDN output error was 1.414% relative L2 across prefill. The next singleton computed the same BF16 QKV bytes as baseline and still had 0.783% output error. The full FP32 state differed from baseline by 1.878% after prefill and 1.864% after the forced step. Restoring the baseline FIR and state before the singleton recovered the complete native forced state and output. The operator comparison isolates the effect of carrying the changed state forward.
+
+In a full-model check, only layer zero used INT8 QKV for the 33-row prefill. The control and candidate used the same executable, FP8 KV, 10,240 resident experts and no expert transfers. The next row used BF16 in both arms. Both runs forced the reference tokens, so their emitted IDs alone cannot establish agreement.
+
+| Score position | BF16 winner | Candidate winner | Top-five overlap | KL from BF16 (nats) |
+|---|---:|---:|---:|---:|
+| Last prompt row, 32 | 16 | 550 | 4/5 | 1.751631 |
+| Forced continuation, 33 | 22 | 22 | 3/5 | 0.000052 |
+
+The reference winner led by 0.500 at the last prompt row and fell 0.875 behind the candidate winner. That row exceeded the 0.02-nat screening limit and changed the greedy choice. Keep BF16 QKV. The forced row measures the next step on the reference trajectory only.
 
 ### GDN W4A4 arithmetic screen
 
