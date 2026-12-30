@@ -852,7 +852,7 @@ Four standalone requests each produced 512 ordinary greedy tokens, giving 511 de
 | 116 | 25 | 23 | 48 | 10 | Yes |
 | 159 | 13 | 30 | 1 | 67 | Yes |
 
-The screen requires at least one selection in every conversation, 16 across calibration and eight across held-out requests. Of 256 experts, 132 met the count threshold. Only four of the six prespecified experts qualified. Their 371 contributions occupy 316 distinct request positions. Expert 159 received 67 of its 68 held-out selections from one conversation, so pooled scores need a per-conversation breakdown. Fitting still requires exact input capture, full output replay and agreement on the ordered route IDs and BF16 coefficients.
+The screen requires at least one selection in every conversation, 16 across calibration and eight across held-out requests. Of 256 experts, 132 met the count threshold. Only four of the six prespecified experts qualified. Their 371 contributions occupy 316 distinct request positions. Expert 159 received 67 of its 68 held-out selections from one conversation, so pooled scores need a per-conversation breakdown. The fit uses fresh mixed-input captures at the selected positions, with full output replay and checks against every ordered route ID and BF16 coefficient.
 
 Grouping all 256 experts by their **calibration** counts shows how much the routing mix changed. Each split has 8,176 selections from two conversations. Counts give each of the eight picks per position equal weight.
 
@@ -864,6 +864,14 @@ Grouping all 256 experts by their **calibration** counts shows how much the rout
 | 16 or more | 162 | 7,611 | 6,296 | 77.01% |
 
 The 94 experts below the calibration threshold accounted for 565 picks during calibration and 1,880 on the holdout. Expert 239 went from one calibration selection to 123 held-out selections, 119 of them in the lighthouse story. Six experts absent during calibration appeared on the holdout. Applying all eligibility requirements leaves 132 experts covering 5,438 of 8,176 held-out selections. The four prespecified experts eligible for capture cover only 214 of those 8,176. A gain on the four would establish a local effect. It could not establish a gain for the long tail or the model as a whole. These counts measure route frequency and exclude the sizes of routing coefficients and projection errors.
+
+#### Four-expert calibration freeze
+
+The two calibration captures replayed all 1,024 outputs and 1,022 complete layer-zero routes. They provided 132 distinct BF16 inputs for 157 contributions. The 23, 43, 48 and 43 contributions came from experts 22, 72, 116 and 159 respectively. Only gate and up codes could change. The native scales, global multipliers and down projections stayed fixed. Each candidate used legal 16-value block error feedback with the official BF16 weights as the reference.
+
+Calibration selected damping 0.1, 0.1, 1.0 and 0.1 in that expert order. The four pairs of code files were frozen before the two held-out operand captures. Concatenating gate then up for each expert in order gives 4,194,304 bytes with SHA-256 `e38a080744c66b651c999590b6684e12db58e15d20cbab766fbc50914e5493b9`. The holdout uses 95 and 89 distinct input positions. Calibration alone cannot establish a quality gain.
+
+An optional scale-only control stopped on expert 72. In up-projection row 238, block 78, moving the E4M3 scale code from 102 to 103 lowered squared error by 2.58 × 10⁻¹¹ with unrounded products. After forming the actual FP32 weights it **raised** error by 7.87 × 10⁻¹². Exact sums confirmed the sign change. The scale-only control for this expert remains excluded. The fixed-scale fit used the original scale.
 
 #### How much weight did the less frequent experts carry?
 
