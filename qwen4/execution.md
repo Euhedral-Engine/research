@@ -791,7 +791,7 @@ The [compact plan](quantization.md#optional-expert-companion) reuses its upload 
 
 #### Demand-filled banks at 16 and 18 GiB
 
-The native path’s record checksum depends on placement. Full device routing checks the CRC as it prepares the bank at startup. The partial host-routed path doesn’t run that check on each demand. Removing a per-miss CRC would save no time in this configuration. This behavior dates to `f136d585` and is unchanged in `8edaa2a3`.
+The native path’s record checksum depends on placement. Full device routing checks the CRC as it prepares the bank at startup. The partial host-routed path doesn’t run that check on each demand. Removing a per-miss CRC would save no time in this configuration. This behavior dates to `f136d585` and holds through `763eb409`. A [separate test](#native-bank-checksums-and-runtime-readiness) measured the effect of skipping the startup scan on a full bank.
 
 The installed release driver at `8edaa2a3` ran the same 3,964-token prompt twice per process with 128 outputs each time. At 20 GiB of device memory both runs used 7,704 device slots, 4,096-row prefill, FP8 KV, a 64 MiB upload ring and host routing. The host limit was the only setting that changed. Prompt reuse was off. All four requests matched all 128 archived IDs.
 
@@ -958,7 +958,7 @@ A guarded follow-up used two independently charged Flash owners on the same resi
 
 #### Single-tenant prompt reuse
 
-The reviewed candidate defaults to isolated requests. Setting `prefix-cache.flash: single-tenant` permits prompt sharing across callers on one server for the lifetime of its loaded model. Use it only where all callers may see the same prompt history. Request fields cannot grant sharing. The server checks the first prefill cut and the owner credits a restore only after copy confirmation.
+Single-tenant prompt reuse reached `rust/next-21` at `763eb409`. Requests are isolated by default. Setting `prefix-cache.flash: single-tenant` permits prompt sharing across callers on one server for the lifetime of its loaded model. Use it only where all callers may see the same prompt history. Request fields cannot grant sharing. The server checks the first prefill cut and the owner credits a restore only after copy confirmation.
 
 A device test on `7ba02818` used complete chat turns and changed a single digit in the user message after the saved prefix. The fresh reply to `1+1` was `2`. Both fresh and restored replies to `1+2` were `3`. All three ended with the same stop token. At 259 of 522 prompt tokens, the run copied a nonempty raw QSA tail, confirmed one capture and one restore of that tail and credited precisely 259 tokens in both live and final usage on the edit. Cancellation, recovery after failed preparation, and a second server on the same runtime passed their controls. This checks generation through the actual server backend. It does not measure HTTP latency.
 

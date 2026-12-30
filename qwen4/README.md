@@ -35,7 +35,9 @@ The follow-up branch also passed all four contexts with the default BF16 head an
 
 ## Expert placement at lower memory budgets
 
-The [installed candidate](quantization.md#installed-qwen4-runtime) kept the BF16 output head and placed all 10,240 experts on the GPU at each budget below. It reads a lossless companion supplied alongside the model. Each pair uses one fresh process per setting with the installed kernel cache primed. The native bank used 4,096-row prefill throughout. The compact bank changed both the chunk width and routing. Each run matched the archived output IDs.
+**Availability.** Integration `rust/next-21` at `763eb409` includes the [optional lossless companion](quantization.md#optional-expert-companion), [demand-filled host cache](execution.md#demand-filled-banks-at-16-and-18-gib) and [single-tenant prompt reuse](execution.md#single-tenant-prompt-reuse). The native model works on its own. Prompt sharing is off by default. These changes are separate from the packaged baseline on `main`.
+
+The [installed engine at `8edaa2a3`](quantization.md#installed-qwen4-runtime) kept the BF16 output head and placed all 10,240 experts on the GPU at each budget below. It reads a lossless companion supplied alongside the model. Each pair uses one fresh process per setting with the installed kernel cache primed. The native bank used 4,096-row prefill throughout. The compact bank changed both the chunk width and routing. Each run matched the archived output IDs.
 
 | GPU budget | Input + output | Native slots | Compact rows | Expert uploads during the request, native → compact | Startup through cleanup, native → compact (s) | Saved (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -66,7 +68,7 @@ At 20 GiB, the measured plan already maps the embedding on the host. Keeping BF1
 - **Repeated prompts.** The [single-tenant option](execution.md#single-tenant-prompt-reuse) shares checkpoints across callers of one server and loaded model. Leave it off when callers need isolation. Reserve space for the checkpoint when sizing prefill. For [24 GiB / 128K with a mapped head](execution.md#prompt-reuse-with-a-mapped-bf16-head), use 5,888 prefill rows on the mapped-head build. The [automatic planner follow-up](quantization.md#restoring-a-prompt-at-the-automatic-width) selected and restored that width on the RTX 5090. With a full native bank and a tight 32K plan it restored 5,632 of 5,649 tokens.
 - **Quality and speculative decoding.** Keep the BF16 head and ordinary decoding as controls. [INT8 head ties](quantization.md#output-head-admission-boundary) can change outputs. Neither the [draft comparisons](execution.md#what-ordinary-decode-says-about-verification) nor the [lower-bit expert replay](quantization.md#iq3-layers-with-different-formats) supports changing the defaults.
 
-The companion, host cache and single-tenant results above come from candidate builds. The mapped head and subsequent automatic sizing were tested separately. The first table reports the packaged baseline.
+The [compact bank with a mapped BF16 head](quantization.md#mapped-bf16-head-at-24-gib-and-128k), [automatic checkpoint sizing](quantization.md#restoring-a-prompt-at-the-automatic-width) and [native startup without record CRCs](execution.md#native-bank-checksums-and-runtime-readiness) were tested on later revisions. They are outside `763eb409`.
 
 ## Ranked roadmap
 
