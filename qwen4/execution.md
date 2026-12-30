@@ -772,6 +772,8 @@ The [compact plan](quantization.md#optional-expert-companion) reuses its upload 
 
 #### Demand-filled banks at 16 and 18 GiB
 
+The native path’s record checksum depends on placement. Full device routing checks the CRC as it prepares the bank at startup. The partial host-routed path doesn’t run that check on each demand. Removing a per-miss CRC would save no time in this configuration. This behavior dates to `f136d585` and is unchanged in `8edaa2a3`.
+
 The installed release driver at `8edaa2a3` ran the same 3,964-token prompt twice per process with 128 outputs each time. At 20 GiB of device memory both runs used 7,704 device slots, 4,096-row prefill, FP8 KV, a 64 MiB upload ring and host routing. The host limit was the only setting that changed. Prompt reuse was off. All four requests matched all 128 archived IDs.
 
 | Host limit | RAM slots | Request | Expert uploads to GPU | Process storage reads (bytes) | First output (s) | Decode (tokens/s) | Request (s) |
@@ -1161,6 +1163,10 @@ Hybrid delivered its first output 66.10 and 86.83 ms later, led from outputs six
 
 **Space-time framing.** Activation loaded 37 records before the story. Only four of those records appeared among the 14 additional demands of the ordinary control. Hybrid then fetched ten more records, leaving six free slots and 5,120 records pinned. Neither arm evicted anything. The speedup came with 33 extra loads while the GPU handled route decisions for 20 layers on each of 511 decode steps. After the story, the same 20 layers were complete. Their availability for a later request still depends on fresh checks and leases.
 
+A separate pressure check repeated the three requests with 10,110 device slots. All 1,152 output IDs matched. The first two requests and the 37 activation fills left zero slots free. The ten missing keys from the larger hybrid run now required ten replacements, five in prefill and five in decode. All ten victims were unpinned, each at a distinct slot that advanced from generation one to two. No displaced key was needed again. The live set obtained by applying those replacements exactly reproduced the final inventory.
+
+The final reader check confirmed the same 5,120 pinned keys, slots, generations and addresses after 511 decode steps. This check did not stress successive replacements of the same physical slot. The extra recording excludes the run from timing comparisons.
+
 #### How much can a fill budget buy?
 
 The four 24 GiB device-argmax runs recorded identical layer inventories after the 32K request and again after coding. An offline replay ranked layers by missing records, breaking ties by layer number. It chose at most 20 layers and filled only free slots. The earlier inventory started with 114 free slots and the later one with 53.
@@ -1184,7 +1190,7 @@ A private device-argmax run at 25,741,426,688 bytes admitted 10,110 slots. The f
 
 One decode miss replaced layer 19 expert 151 with layer 38 expert 60 in slot 9,753. The slot had no pin and its generation advanced from 1 to 2. Independent before-and-after inventory checks found exactly those two key changes. All 768 output IDs matched the ordinary reference. The probe confirmed the pinned mappings through the final reader after 127 decode intervals, drained the graph and released all tracked device memory.
 
-The first attempt used a private kernel compiled for 10,126 slots and stopped before the follow-up completed. The result above used a rebuilt 10,110-slot kernel with its loaded image checked. This is one replacement under pressure. Repeated evictions, reuse of a displaced key and a workload change require separate coverage. Keep this run out of the 24 GiB speed comparison.
+The first attempt used a private kernel compiled for 10,126 slots and stopped before the follow-up completed. The result above used a rebuilt 10,110-slot kernel with its loaded image checked. The [story prompt](#a-follow-up-with-little-prompt-overlap) separately tested ten replacements across different slots. Keep this run out of the 24 GiB speed comparison.
 
 A CPU replay retained the same logical inventory and made only the observed victim slot eligible for reuse. Six synthetic replacements alternated the displaced and incoming keys through generation 8. They added 10,641,408 hypothetical transfer bytes. The replay rejected reuse with a copy or reader pending and kept all pins through cancellation until the exact reader fence arrived. The remaining physical slot numbers and eviction queues were unavailable, so this checks the ownership model only. It cannot predict the cache's next victim.
 

@@ -617,7 +617,14 @@ The cold catalog took 37.34 s to compile and load. Readiness took 45.191 s and s
 
 A separate native rollback ran at the same 26.25 GiB limit with 4,096-row prefill, 9,998 device slots and 28,184,468,896 bytes admitted. It returned the same seven IDs. The request uploaded 10,543 experts (18,698,727,424 bytes) and evicted 545. First output took 52.212 s and the request took 52.443 s, compared with 35.802 and 35.860 s for compact. The native process loaded the primed modules in 1.28 s, became ready in 7.625 s and took 60.192 s through cleanup. Its 24 GiB process group peaked at 3,755,454,464 bytes with no limit events. At least 5,426 MiB of GPU memory remained free.
 
-The drivers used the same installed engine with separate monitoring. The native driver also projected remaining prefill time to allow early cancellation. Its primed catalog and the compact driver's cold catalog prevent attributing the process times to the choice of bank.
+Running the same compact binary again with the installed module cache primed reproduced those seven IDs and zero expert transfers. The compact process group reached its 24 GiB ceiling including file cache with 441 limit events and no out-of-memory events. At least 5,572 MiB of GPU memory remained free.
+
+| Bank with primed modules | Prompt rows | Kernel catalog (s) | Ready (s) | First output (s) | Request (s) | Startup through cleanup (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native | 4,096 | 1.28 | 7.625 | 52.212 | 52.443 | 60.192 |
+| Compact | 5,632 | 1.44 | 9.062 | 35.410 | 35.477 | 44.652 |
+
+The compact process reached readiness 1.436 s later and finished 15.540 s sooner. This single comparison changes routing and prompt width together. Both drivers used the same installed engine. The native driver also projected remaining prefill time to allow early cancellation. The monitoring and the process groups’ file cache charges differed.
 
 **Space-time framing.** The smaller expert records make room for both the full bank and the longer attention state. This check establishes capacity and one exact retrieval response at the stated budget.
 
