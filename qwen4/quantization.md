@@ -638,6 +638,17 @@ A separate CPU experiment at 24 GiB and 128K tested a different order for placin
 
 **Space-time framing.** A smaller workspace can eliminate expert traffic and host routing without changing the native artifact. It also splits a long prompt into more chunks. The [installed comparisons](#installed-qwen4-runtime) use the 4,096-row native baseline. The [256K compact measurement](#retrieval-at-256k) explicitly selected 5,632 rows. The CPU limits alone do not rank request times.
 
+#### Narrow native prefill on the device
+
+The first installed native control used 3,072-row prefill at 24 GiB and 32K. The 25,742,442,144-byte plan included device routing and left 27,361,632 bytes beyond reserves. Loading all 10,240 records at startup took 3.268 s. Eleven chunks covered the 32,612-token prompt. All 128 generated IDs matched. The process transferred no experts during the request and finished with zero outstanding claims.
+
+| Profile | Bank | Rows | Ready (s) | First token after request (s) | Decode (tokens/s) | Request (s) | Launch through cleanup (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 GiB / 32K | Native | 3,072 | 10.302 | 8.200 | 120.67 | 9.253 | 19.664 |
+| 24 GiB / 32K | Compact | 6,912 | 9.497 | 4.123 | 109.66 | 5.281 | 14.879 |
+
+**Space-time framing.** Both banks were fully resident. Native decoded faster, while the wider compact prefill saved 4.077 s to first output and 3.972 s on the request. These are separate fresh-process observations using the same engine revision and primed module cache, with the earlier compact runs as controls. The largest admissible native width is a capacity bound. This comparison chose multiples of 256 below that bound.
+
 #### Short requests and startup
 
 Two pairs used the installed release with a 24 GiB device limit, a 12 GiB host plan, 32K context, BF16 head and FP8 KV. Both banks processed each 512-token prompt in one chunk. Each process served coding first and then a fresh technical prompt with 84 output tokens. No prefix was reused. The 12 installed modules were primed and unchanged before and after every process. Native ran first in the 84-output pair and compact ran first in the 512-output pair. Every output ID matched the corresponding reference.

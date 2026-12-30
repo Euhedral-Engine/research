@@ -1514,6 +1514,10 @@ Two fresh processes each served two requests with the same 512-token coding prom
 
 **Space-time framing.** Holding the draft cut its first proposal from 16,878.381 to 24.676 ms. On the repeat it saved 117.007 ms of target work. Including prefill and other request costs left 112.462 ms for all 37 proposals, or 3.040 ms each. Even the fastest of the next 36 calls took 5.790 ms. Together those 36 cost 511.538 ms. The live repeat lost 423.751 ms on request time. Substituting even the isolated 177.934 ms warm proposal sum into this repeat would leave a 65.472 ms deficit with the other costs held fixed. This one process pair rules out a fix limited to the initial proposal on this trace.
 
+An instrumented repeat reproduced the same 37 proposal pairs, retained counts, feature bytes and terminal state. Live warm proposals took 313.839 ms in that process, 135.905 ms longer than the isolated warm replay. Work inside the draft worker took 304.490 vs 168.783 ms and accounted for 135.707 ms of the difference. Time outside the worker was nearly unchanged at 9.349 vs 9.151 ms.
+
+The warm stream intervals totaled 8.085 ms for transfer and positions, 249.886 ms for draft inference and cache trimming, 23.203 ms for the output head and 16.738 ms for the selector. The intervals include gaps between launches. The isolated run lacked a matching event breakdown, so these measurements localize the difference to the worker without identifying a specific kernel. The earlier 536.214 ms proposal total did not recur. The instrumented repeat took 974.851 ms at 96.13 tokens/s, still 203.137 ms slower than the ordinary repeat.
+
 #### A tool request through the generated closing delimiter
 
 The fixed Paris weather prompt contained 366 tokens. Ordinary and DFlash2 each generated the same 25 tokens, including the model's closing tool delimiter (ID 248,059) exactly once at the end. The requested city and function matched the archive. This probe stopped at the complete call, without running an external tool or generating an answer. The native one-draft probe requires 512 input rows, so it did not enter this comparison.
