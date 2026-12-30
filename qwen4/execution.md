@@ -1239,6 +1239,23 @@ The independent technical prompt used the same binary and 512 + 84 geometry. The
 
 In this rotation, DFlash2 could spend 1.52 ms per proposal to tie the ordinary request, holding other work constant. After the first, its proposals averaged 13.66 ms. Substituting that average for the first call projects a 1.220 s request against 0.770 s ordinary. The native verifier's target work alone exceeded the entire ordinary request.
 
+#### Proposal cost at the observed acceptance rate
+
+The ordinary and DFlash2 runs completed all three orders on each prompt. The technical medians were 128.82 versus 4.66 decode tokens/s, with request times of 0.779 versus 17.942 s. Each DFlash2 run made 37 proposals. The target committed an average of 2.19 rows per proposal on coding and 2.22 on the technical prompt. The remaining two coding steps and one technical step used ordinary decoding.
+
+| Prompt and order | Mean cost per proposal allowed for request parity (ms) | Fastest of 36 later proposals (ms) | Mean of 36 later proposals (ms) | Estimated excess request time at the fastest cost (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Coding 1 | 5.378 | 5.950 | 7.621 | 21.2 |
+| Coding 2 | 1.373 | 6.164 | 8.276 | 177.3 |
+| Coding 3 | 2.816 | 5.808 | 9.587 | 110.7 |
+| Technical 1 | 1.516 | 5.887 | 13.663 | 161.7 |
+| Technical 2 | 2.111 | 6.554 | 13.367 | 164.4 |
+| Technical 3 | 2.777 | 5.872 | 7.687 | 114.5 |
+
+For each run, subtract all 37 measured proposal intervals from the DFlash2 request. Subtract that remainder from the paired ordinary request and divide by 37 to get the allowed mean cost. The last column replaces all 37 intervals, including the first, with the fastest observed after the first. It holds the actual proposals, verifier, repairs and other work fixed.
+
+**Space-time framing.** Moving draft setup into startup can remove a long first-call delay. Even the fastest later call in each run exceeded its budget. To change this result, the draft needs to commit more tokens per call, spend less time on the critical path or reduce the other work. Actual warm repeats and other inputs can have different costs.
+
 ### Recorded one-proposal verifier schedule
 
 The archived 512-output fixture has 511 causally aligned recorded proposals. Replaying acceptance on CPU gives 214 accepts, 82 rejects and one terminal step. A minimal four-output script rejects at position 512 and then accepts at 513, followed by an ordinary forced step to expose state drift. An intentionally shifted proposal sequence failed the alignment check. The four-output resident witness also passed on the RTX 5090. It kept all 10,240 experts resident, ran both rows through an independently checked device route, and used the existing host repair transaction. Five paired-versus-serial logit rows matched byte for byte, including the discarded proposal and the subsequent ordinary continuation. Live GDN, PLE, logical QSA, FP8 KV, and sequence frontiers matched at all four checked positions. The run took 39.484 s including startup and teardown, kept at least 7,125 MiB free and peaked at 45.47 °C. The witness ran the per-row expert launches sequentially and served as a correctness check. The longer 48-output replay then passed on the resident path with 21 accepted pairs, four rejected pairs and one terminal step. It retained aligned state and exact logits on all committed boundaries and four discarded rows. The guarded run took 46.005 s, kept at least 7,121 MiB free and peaked at 44.91 °C. An ordered observer recorded both rows' actual routes.
