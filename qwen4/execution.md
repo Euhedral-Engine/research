@@ -750,6 +750,8 @@ The repeat already avoided all expert file reads during decode with 9,097 RAM sl
 
 #### Sizing a demand-filled expert cache
 
+**Provisional capacity.** Review found additional pinned readbacks, KV table staging and retained gather buffers missing from this revision's host totals. The counts below reproduce the planner at this revision and may exceed the safe serving capacity. A 4,096-row gather followed by 2,048 rows can retain two sizes of pinned buffer at once.
+
 The candidate Flash planner at `06d483f2` skips the expert RAM tier when all 10,240 records fit on the GPU. With partial device placement, a host tier can hold up to all 10,240 records, with data read on first demand. Capacity alone never makes a record readable. If the tier cannot hold more records than the GPU cache, the planner uses the file directly.
 
 A 34-case CPU check used the real Qwen4 model index and synthetic memory limits. For the native rows below, the device budget was set to the exact threshold for 7,704 slots at each context length. This took 21,473,205,664 bytes at 32K and 22,605,790,624 bytes at 128K. Only the first fits a 20 GiB device cap. Both used 4,096-row prefill, a device BF16 head, a 970 MiB mapped embedding, FP8 KV, eight concurrent reads, file-backed n-grams and no prefix checkpoint.

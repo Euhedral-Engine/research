@@ -529,7 +529,7 @@ The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) als
 | 24 GiB at 32K | 6,912 | 1,141,597,192 | 29,954,400 | 144,162,816 |
 | 25 GiB at 128K | 6,656 | 1,140,226,056 | 28,275,040 | 141,213,696 |
 
-Neither maximum-width placement has room for that checkpoint at the stated cap. These CPU checks describe capacity before a serving request.
+Neither maximum-width placement has room for that checkpoint at the stated cap. The provisional host totals exclude additional readbacks, KV staging and retained gather buffers identified during review.
 
 #### Private startup and serving measurements
 
