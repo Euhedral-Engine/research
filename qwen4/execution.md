@@ -1311,6 +1311,16 @@ The first attempt used a private kernel compiled for 10,126 slots and stopped be
 
 A CPU replay retained the same logical inventory and made only the observed victim slot eligible for reuse. Six synthetic replacements alternated the displaced and incoming keys through generation 8. They added 10,641,408 hypothetical transfer bytes. The replay rejected reuse with a copy or reader pending and kept all pins through cancellation until the exact reader fence arrived. The remaining physical slot numbers and eviction queues were unavailable, so this checks the ownership model only. It cannot predict the cache's next victim.
 
+#### Reusing a formerly pinned slot
+
+A deterministic CPU test exercised the private cache owner and graph registration with fake copy and worker completions. It started at zero free slots. An ordinary eviction while the first binding was live preserved all 5,120 pinned locations and generations.
+
+After the last reader returned its leases, an ordinary miss for key 4,926 displaced formerly pinned key 6 from slot 10,073. The generation advanced from 1 to 2. Reusing the layer set without new fills declined before submitting a copy. A subsequent ordinary read restored key 6 in the same slot at generation 3. The existing graph accepted the replacement binding. Neither an old binding nor an earlier completion on the same queue and lane could release its pins. The matching final completion returned all of them. There were three evictions and no forced returns.
+
+The new control and 60 prior tests passed. Removing the exact completion check allowed premature release. Removing the complete-layer check changed the early refusal to a later inventory mismatch. Both mutations failed the test.
+
+**Space-time framing.** The table allocation can outlive a request. Its mappings are valid only while the current leases protect them. Slot reuse therefore needs fresh validation at the quiet boundary even when the old and new addresses match. This is a CPU test of the owner path. The [device pressure tests](#forced-eviction-under-partial-routing) replaced distinct unpinned slots, and the [three successive device bindings](#three-successive-partial-routing-requests) saw no evictions.
+
 ### What changes for MTP
 
 With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
