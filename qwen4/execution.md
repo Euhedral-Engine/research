@@ -1015,6 +1015,8 @@ One decode miss replaced layer 19 expert 151 with layer 38 expert 60 in slot 9,7
 
 The first attempt used a private kernel compiled for 10,126 slots and stopped before the follow-up completed. The result above used a rebuilt 10,110-slot kernel with its loaded image checked. This is one replacement under pressure. Repeated evictions, reuse of a displaced key and a workload change require separate coverage. Keep this run out of the 24 GiB speed comparison.
 
+A CPU replay retained the same logical inventory and made only the observed victim slot eligible for reuse. Six synthetic replacements alternated the displaced and incoming keys through generation 8. They added 10,641,408 hypothetical transfer bytes. The replay rejected reuse with a copy or reader pending and kept all pins through cancellation until the exact reader fence arrived. The remaining physical slot numbers and eviction queues were unavailable, so this checks the ownership model only. It cannot predict the cache's next victim.
+
 ### What changes for MTP
 
 With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
@@ -1266,6 +1268,19 @@ In the same 512-output coding runs above, each process served a first request, a
 With no draft, median decode grew by 4.132 and 4.948 s relative to each first request. The summed single-token work intervals grew by the same amounts to millisecond precision. Prefill medians grew by 13.3 and 9.6 ms. These are separately computed medians. Median sampled graphics and memory clocks remained 3,060 and 13,801 MHz. The application intervals include host work and device waits. They do not locate the cause inside either one.
 
 The time to output 84 shows a similar reversal within these longer requests. The first ordinary requests reached it in 0.765 and 0.770 s, versus 1.356 and 1.218 s live. On measured repeats the medians were 1.371 and 1.568 s ordinary, versus 1.062 and 1.077 s live. The resident draft won both repeat comparisons against a slower baseline. A standalone short request has a different terminal boundary. The [fresh 84-output experiment](#fresh-process-online-draft-comparison) also uses a different pair verifier.
+
+An independent replay matched the archived IDs and all 277 proposal decisions in each live request. At output 84, the measured repeats had verified 44 pairs, accepted 40 and repaired four. The final pair delivered outputs 84 and 85 together. Live reached output 84 sooner in seven of eight repeats matched by ordinal. In the remaining repeat it was 158 ms later. Live finished output 512 sooner in all eight.
+
+The following calculation subtracts the measured proposal and rejected-prefix repair intervals within each repeat, keeping all other work fixed. Each column reports a separate median over the four measured repeats in that process. Ordinary first-request time is a reference for the speed of the same build before the repeat slowdown.
+
+| Output and order | Live repeat (ms) | Proposal (ms) | Repair (ms) | Repeat excluding proposal and repair (ms) | Ordinary first request (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 84, ordinary first | 1,062 | 113 | 3.8 | 945 | 765 |
+| 84, live first | 1,077 | 109 | 3.2 | 964 | 770 |
+| 512, ordinary first | 6,094 | 684 | 39.9 | 5,379 | 4,095 |
+| 512, live first | 6,287 | 683 | 39.9 | 5,537 | 4,112 |
+
+Even with those costs removed, median time to output 512 exceeds the first ordinary request by 1.284 and 1.425 s. This comparison across phases tests how much the decision depends on the slower repeat baseline. A faster proposal head alone would leave most of that gap intact.
 
 #### Short and long response crossover
 
