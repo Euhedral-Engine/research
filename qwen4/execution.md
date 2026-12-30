@@ -778,6 +778,19 @@ Both BF16 embedding and output tables were host mapped. The planner kept the PLE
 
 **Space-time framing.** Mapping the head removes 970 MiB from fixed device storage. The smaller bank has to replace experts frequently. Both the device miss count and upload bytes were zero at readiness. During the request, 11,093 expert uploads moved 19,674,189,824 bytes and caused 10,685 evictions. These counters cannot distinguish RAM hits from file reads. Readiness took 42.557 s including 32.62 s for the host-routing kernel catalog. First output took 1.149 s from submission, decode ran at 10.96 tokens/s and the whole request took 6.530 s. Tracked live device bytes reached 5,176,574,904 at completion and returned to zero after cleanup.
 
+#### Smaller device budgets with 2,048-row prefill
+
+With the actual Qwen4 index, a 12 GiB host budget, a 64 MiB upload ring and FP8 KV, reducing prefill from 4,096 to 2,048 rows cuts workspace from 926,362,688 to 469,052,480 bytes. Both the embedding and BF16 output head stay mapped. The key and value projections for the per-layer embeddings (PLE) stay on device.
+
+| Device budget | Context | Minimum plan with 16 slots (bytes) | Expert slots at 2,048 rows | Device slack (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| 6 GiB | 32K | 6,363,585,952 | 60 | 828,000 |
+| 7 GiB | 128K | 7,496,170,912 | 27 | 512,608 |
+
+These are CPU placement and loader checks. With 4,096 rows both budgets lead to staged fixed weights, which the loader refuses. A hypothetical extra 40 MiB charge at 2,048 rows leaves 36 slots at 32K and puts the 128K plan 21,921,184 bytes below its minimum.
+
+**Space-time framing.** The two PLE projections occupy 32 and 8 MiB. A staging ring with four 32 MiB slots would use 88 MiB more than keeping both resident. A one-slot ring could save 8 MiB. At exactly 6,355,197,344 bytes that alternative suggested staging both projections with 16 expert slots. The loader rejected it. The n-gram tables still used file access with a 48 GiB host budget.
+
 #### Which expert reads can previous routes predict?
 
 An independent replay of the `b5ff035a` file-backed trace joined each ordered eight-expert demand to its resident or absent result. It covered the 384 decode steps after the initial output on the 3,964 + 385 fixture, with 7,704 device slots, FP8 KV and no expert RAM tier. A key identifies both the layer and the expert.

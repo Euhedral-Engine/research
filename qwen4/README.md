@@ -37,6 +37,8 @@ The follow-up branch also passed all four contexts with the default BF16 head an
 
 The [installed compact candidate](quantization.md#installed-qwen4-runtime) also kept BF16, with the operator supplying the matching companion. The first run spent 35.61 s building and loading kernels. With the same installed kernel cache in both arms, the compact process finished 6.437 s sooner at 24 GiB / 32K, 5.590 s sooner at 24 GiB / 64K and 8.880 s sooner at 25 GiB / 128K. Each comparison used one process per arm, including startup and cleanup. The 128K compact process reached its 22 GiB host ceiling including file cache. With both banks fully resident and the same prompt partitions, [seven full BF16 score rows](quantization.md#matching-scores-and-recovering-after-cancellation) matched exactly. The compact runtime also reproduced all 128 reference IDs after two cancellations. At 26.25 GiB it answered the [262,112-token retrieval prompt](quantization.md#retrieval-at-256k) exactly without transferring experts during the request.
 
+The [7 GiB run](execution.md#running-with-a-7-gib-device-budget) mapped both the embedding and BF16 output head. [Narrower prefill](execution.md#smaller-device-budgets-with-2048-row-prefill) lets the planner keep both PLE projections on device at 6 GiB / 32K and 7 GiB / 128K.
+
 At 20 GiB, the measured plan already maps the embedding on the host. Keeping BF16 leaves a [3.3854-bit aligned record limit](quantization.md#the-20-gib-test-case) before new workspace. The earlier 3.9504-bit projection assumes five unqualified device-weight cuts.
 
 ## Ranked roadmap
