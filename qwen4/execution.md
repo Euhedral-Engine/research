@@ -1109,6 +1109,12 @@ Each run transferred five records during the last decode and none during the las
 
 **Space-time framing.** Completing whole layers moves 20 routing decisions per step onto the GPU. Activation pays for fills and graph installation before the first output. The technical continuation recovered that cost early in both orders. The same prompt in reverse order still shares 479 tokens with the opener.
 
+#### Coverage after the technical response
+
+A CPU replay ranked the end-of-request inventories by missing record count, then layer index. Both ordinary technical runs ended with one complete layer and 48 free slots. Completing 18 layers would use 31 fills, leaving 17 slots. Completing 20 would use 37 fills, leaving 11 slots and changing one selected layer relative to the post-coding plan. Both hybrid runs instead ended with all 20 selected layers present and 11 slots free.
+
+The free-slot allowance for new fills and the capacity needed for ordinary misses are separate decisions. A policy that never spends the last 16 free slots on fills could use the 20 already complete layers without another fill. It would still need enough evictable unpinned records for mandatory misses. This replay estimates coverage only. A later request needs fresh leases, checked slot generations and confirmation of its own final reader.
+
 #### How much can a fill budget buy?
 
 The four 24 GiB device-argmax runs recorded identical layer inventories after the 32K request and again after coding. An offline replay ranked layers by missing records, breaking ties by layer number. It chose at most 20 layers and filled only free slots. The earlier inventory started with 114 free slots and the later one with 53.
