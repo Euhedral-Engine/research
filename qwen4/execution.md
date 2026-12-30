@@ -1316,6 +1316,16 @@ For each run, subtract all 37 measured proposal intervals from the DFlash2 reque
 
 **Space-time framing.** Moving draft setup into startup can remove a long first-call delay. Even the fastest later call in each run exceeded its budget. To change this result, the draft needs to commit more tokens per call, spend less time on the critical path or reduce the other work. Actual warm repeats and other inputs can have different costs.
 
+#### Host and resident one-draft verification
+
+A private execution check ran ordinary, host-planned and device-resident verification in the same binary on 512 coding inputs and 84 outputs. Each verifier call checked the current token and one live prediction. The resident path used the existing singleton expert kernels twice in order. It read the same complete bank for both rows and reused the workspace after the first row's consumers.
+
+Both draft modes accepted 39 of 43 proposals. They repaired at positions 526, 557, 580 and 581 and finished with an ordinary singleton at 594. All 86 candidate score hashes, including the four discarded ones, agreed between draft modes. Both matched all 84 committed IDs and BF16 score hashes against ordinary. All 3,440 routed layer rows (43 attempts × two rows × 40 layers) matched in expert order, coefficient bits and combine order.
+
+At frontier 595, all 141 logical state regions matched. Ordinary ended in physical slot zero and both pairs in slot one. Each check read the selected slot, including the ten 768-byte attention tails. The resident audit checked status for each physical row separately. Its diagnostic transfers are excluded from speed comparisons.
+
+**Space-time framing.** Moving route selection to device can remove host waits. Running the two singleton bodies in sequence does not guarantee any weight sharing between them. The [distinct record count](#one-and-two-proposals-on-the-same-coding-positions) bounds what a kernel could share.
+
 #### One and two proposals on the same coding positions
 
 A fresh one-draft audit and a separate archived two-draft audit used the same 512-token coding prompt. Both reached committed frontier 594 exactly. This gives 82 common target rows (positions 512–593), before the shorter run's final singleton. Their 26,240 committed expert IDs matched in order across all 40 layers. The selected tokens and full BF16 score hashes matched the ordinary reference. The one-draft run also matched the final 141 logical state regions at frontier 595.
