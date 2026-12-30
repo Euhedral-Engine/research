@@ -961,6 +961,14 @@ The 6,417-token prompt changed one digit after the checkpoint. A fresh original 
 
 **Space-time framing.** Saving one full cut leaves a 17-token tail to compute for the edit. In this correctness process the ordinary edit took 1,177.338 ms from submission through response and the restored edit took 92.971 ms. These single observations used a primed module cache. An earlier fixture selected an older native package lacking the compact prefill source and failed before admission. The retry kept the test executable unchanged and verified the complete installed package before launch.
 
+#### Prompt reuse with a mapped BF16 head
+
+At 24 GiB and 128K context capacity, the [mapped head placement](quantization.md#mapped-bf16-head-at-24-gib-and-128k) fits the compact bank and a checkpoint with explicit 5,888-row prefill. The local follow-up at `c8e165ce` admitted 25,759,026,848 device bytes and 2,170,709,328 host bytes. This includes 132,366,336 device and 64,832 host bytes for the checkpoint. All 10,240 compact experts and both PLE projections stayed on the GPU. The embedding and output head used mapped memory. There were no host expert slots.
+
+The 5,905-token chat changed one digit in the final 17 tokens. The original question produced `2` and EOS. The fresh and restored edits both produced `3` and EOS. The restore credited 5,888 tokens during generation and at completion. Fresh requests and an independent server scope got no credit. Refusing a preparation and recovering also passed. Three captures and five lookups produced two hits. Shutdown released all tracked claims.
+
+**Space-time framing.** Restoring the first 5,888 rows left only 17 to process. The edited request took 1,213 ms fresh and 216 ms restored in this backend correctness test. These are single observations. The process group, which includes file cache, reached its 22 GiB limit with 55 limit events and no OOM. Minimum free memory on the physical RTX 5090 was 9,149 MiB. The 24 GiB budget is a planner limit.
+
 #### Restoring before another full prefill chunk
 
 A separate compact-bank test on the same server revision admitted a 12,305-token prompt at 25 GiB with 128K context capacity and 6,144-row prefill. The 26,836,258,464-byte device plan included a 135,315,456-byte checkpoint and left 7,287,136 bytes beyond reserves. The 1,154,962,768-byte host plan included 65,856 checkpoint bytes. The 22 GiB process group, which also counted file cache, reached its limit with 275 maximum-limit events and no out-of-memory event.
