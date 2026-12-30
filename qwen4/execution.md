@@ -1239,9 +1239,19 @@ The independent technical prompt used the same binary and 512 + 84 geometry. The
 
 In this rotation, DFlash2 could spend 1.52 ms per proposal to tie the ordinary request, holding other work constant. After the first, its proposals averaged 13.66 ms. Substituting that average for the first call projects a 1.220 s request against 0.770 s ordinary. The native verifier's target work alone exceeded the entire ordinary request.
 
+The two remaining orders started with native and ordinary respectively. All nine technical processes matched the archived output IDs, all 141 logical spans and the same accepted or repaired steps per configuration. The actual tail slot depended on the number of completed rounds. Ordinary won on decode, request time and startup through response in all three orders.
+
+| Technical, three orders | Decode tokens/s | First proposal (s) | All proposals (s) | Target decode work (s) | Request (s) | Startup to response (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary resident singleton | 128.82 | — | 0 | 0.644 | 0.779 | 37.947 |
+| Native one-draft pair | 44.70 | 0.595 | 0.755 | 0.998 | 1.993 | 46.140 |
+| DFlash2 resident triple | 4.66 | 16.759 | 17.241 | 0.565 | 17.942 | 64.179 |
+
+The table reports medians by column. Each native run accepted 36 of 47 proposals. Subtracting every native proposal interval leaves the host-planned pair 478, 355 and 341 ms behind the corresponding ordinary requests. The resident pair uses a different verifier and needs its own comparison.
+
 #### Proposal cost at the observed acceptance rate
 
-The ordinary and DFlash2 runs completed all three orders on each prompt. The technical medians were 128.82 versus 4.66 decode tokens/s, with request times of 0.779 versus 17.942 s. Each DFlash2 run made 37 proposals. The target committed an average of 2.19 rows per proposal on coding and 2.22 on the technical prompt. The remaining two coding steps and one technical step used ordinary decoding.
+Each DFlash2 run made 37 proposals. The target committed an average of 2.19 rows per proposal on coding and 2.22 on the technical prompt. The remaining two coding steps and one technical step used ordinary decoding.
 
 | Prompt and order | Mean cost per proposal allowed for request parity (ms) | Fastest of 36 later proposals (ms) | Mean of 36 later proposals (ms) | Estimated excess request time at the fastest cost (ms) |
 | --- | ---: | ---: | ---: | ---: |
