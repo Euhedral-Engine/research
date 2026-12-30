@@ -1343,6 +1343,27 @@ Each ordinary native cache started empty. Every upload succeeded and each evicti
 
 **Space-time framing.** With no free slots, the 37 additional fills used after coding would displace ordinary records. Even the [largest planned native bank at 24 GiB / 128K](quantization.md#full-native-decode-with-a-narrower-prefill) has 10,003 slots, enough for at most 19 complete layers with either ordinary allowance. A smaller graph or a reduced allowance would need its own eviction and latency checks. The measured 20-layer gain applies to the 24 GiB / 32K placement.
 
+#### Full native routing on the same three requests
+
+At 24 GiB / 32K, try 3,072 prefill rows before adding partial routing. The native bank then held all 10,240 experts and routed all 40 layers on device. The [20-layer hybrid](#a-follow-up-with-little-prompt-overlap) beat ordinary routing with prefill fixed at 4,096 rows. Changing the prefill width gave a faster option on the same hardware with the original model file.
+
+All five observations used the same three greedy requests in order. Retrieval used 32,612 input tokens and 128 outputs, coding used 512 and 512, and the story used 40 and 512. All 1,152 generated IDs matched with FP8 KV, the BF16 head and device argmax. No request received credit for a cached prefix. The two partial configurations ran twice in opposite order. Full native ran once, separately.
+
+| Measurement | Ordinary partial, 4,096 rows | Hybrid, 4,096 rows | Full native, 3,072 rows |
+| --- | ---: | ---: | ---: |
+| Model ready (s) | 35.559–38.429 | 35.211–37.978 | 40.513 |
+| First retrieval output from startup (s) | 44.564–46.575 | 43.349–46.797 | 48.760 |
+| Coding request duration (s) | 19.220–19.344 | 18.907–19.021 | 4.595 |
+| Coding completion to first story output (s) | 0.168–0.179 | 0.245–0.255 | 0.195 |
+| Coding completion to story completion (s) | 18.477–19.129 | 12.168–12.888 | 4.350 |
+| Story decode (tokens/s) | 26.97–27.91 | 40.45–42.86 | 123.01 |
+| All requests including gaps (s) | 50.788–52.170 | 44.551–44.888 | 18.264 |
+| Startup through cleanup (s) | 87.841–89.332 | 80.221–82.642 | 58.900 |
+
+**Space-time framing.** Narrower prefill split retrieval into eleven chunks instead of eight. It made room for the final 114 expert records. Startup loaded 18,161,336,320 expert bytes. There were no later expert loads or evictions. Full native delivered the first retrieval output last, then finished the sequence 21.32–23.74 s sooner than hybrid. Hybrid activated only after coding. Both partial arms paid for host routing on the first two requests.
+
+The private measurement harness initially refused all static banks before load. The corrected control allowed this precise full placement, counted the private 909,568-byte allowance against capacity and skipped its unused allocations. It used a separate link of the archived engine with the same kernels, request driver and clock definitions. The result supports full residency for this workload. It leaves open whether partial routing helps when narrower prefill cannot fit the whole bank.
+
 ### What changes for MTP
 
 With recorded proposals supplied for free, the older host-routed verifier reached 37.87 tokens/s on its short fixture. Its earlier 33.75 tokens/s live result beat the old ordinary route. The final resident 4K run reached 133.40 tokens/s with ordinary decode. The fixtures differ, so compare the two routes on identical inputs before estimating a speedup. Measure paired device verification with free proposals and rejection repair first. Proceed to a live draft only if that leaves enough time to win after paying draft and bridge costs.
