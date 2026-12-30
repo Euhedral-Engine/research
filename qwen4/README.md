@@ -35,7 +35,7 @@ The follow-up branch also passed all four contexts with the default BF16 head an
 
 **Residency at lower memory caps.** The private [INT8 head with BF16 retry](quantization.md) kept all NVFP4 experts resident at 24 GiB / 32K and 25 GiB / 128K and matched both archived BF16 continuations. Request-time transfers fell from 10,012 and 10,435 to zero as expert loading moved into startup. With both formats already resident, the short-request timing gain did not repeat in reverse order. A separate [lossless compact bank](quantization.md#exact-expert-scale-dictionary-screen) passed four private serving requests at 24 GiB with the BF16 head and eight matching full score rows. Both matched full-output compact pairs shortened the request by 61.2–61.4%, with zero expert transfers. Startup through cleanup took 4.566–5.858 s longer.
 
-At 20 GiB, the measured plan already maps the embedding on the host. The [3.9504-bit expert budget](quantization.md#the-20-gib-test-case) depends on qualifying five proposed device-weight cuts before testing a smaller bank.
+At 20 GiB, the measured plan already maps the embedding on the host. Keeping BF16 leaves a [3.3854-bit aligned record limit](quantization.md#the-20-gib-test-case) before new workspace. The earlier 3.9504-bit projection assumes five unqualified device-weight cuts.
 
 ## Ranked roadmap
 

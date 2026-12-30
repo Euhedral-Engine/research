@@ -300,7 +300,19 @@ The 20 GiB control maps the 970 MiB token embedding to pinned host memory. Its p
 
 This leaves 2,150.47 MiB to recover from experts. The corrected **14.814 GiB expert budget is 3.9504 effective bits per weight** before incremental scratch, draft or alignment changes. Even raw 4.0-bit records exceed this by 190.47 MiB. Basalt's reported 15.15 GiB bank exceeds it by about 344 MiB. At nominal 3.5-bit gate/up and 4.5-bit down, the expert payload takes 14,720 MiB, leaving about 450 MiB for additional data and overhead. Verify the largest actual record before spending that margin.
 
-The quality screens leave all five device matrix families in BF16 by default. The optional INT8 head remains available for qualified fixtures. With the default BF16 head and linears, the same 20 GiB, 32K, 4,096-row plan leaves 13,663,444,736 bytes for expert records and new allocations after preserving the original placement, reserve, slack, and 123,136-byte static route. The uniform record ceiling is 1,331,200 bytes at 4 KiB alignment. The embedding stays host-mapped.
+The quality screens leave all five device matrix families in BF16 by default. The optional INT8 head remains available for qualified fixtures. With the default BF16 head and linears, the same 20 GiB, 32K, 4,096-row plan leaves 13,663,444,736 bytes for expert records and new allocations after preserving the original placement, reserve, slack, and 123,136-byte static route. The embedding stays host-mapped.
+
+The full bank has 10,240 records of 3,145,728 weights each. After subtracting new workspace and other allocations from the available bytes, divide by 10,240 and round down to a 4 KiB boundary. The resulting uniform stride has to cover all planes, scales, indices and padding within a record.
+
+| Extra allocations outside the bank | Maximum bytes per record | Effective record bits per weight | Unused after alignment |
+| ---: | ---: | ---: | ---: |
+| 0 MiB | 1,331,200 | 3.3854 | 30.48 MiB |
+| 64 MiB | 1,327,104 | 3.3750 | 6.48 MiB |
+| 128 MiB | 1,318,912 | 3.3542 | 22.48 MiB |
+| 256 MiB | 1,306,624 | 3.3229 | 14.48 MiB |
+| 512 MiB | 1,277,952 | 3.2500 | 38.48 MiB |
+
+This sets a narrow target for combining the two tested orientations. Subtracting the native stride once from their sum gives 1,519,616 + 1,581,056 − 1,773,568 = 1,327,104 bytes for W56 gate/up and W48 down together **if the two savings compose**. That leaves 70.48 MiB for all new allocations. One more 4 KiB page per record would consume 40 MiB of that allowance. A packed record, the full workspace charge and paired error measurements are necessary to test this projection.
 
 | Candidate with default BF16 matrices | Projected shortfall at 20 GiB |
 | --- | ---: |
