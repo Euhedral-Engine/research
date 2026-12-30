@@ -550,6 +550,7 @@ A release driver used the reviewed engine at `8edaa2a3` and the verified Linux x
 | 24 GiB, 32,612 + 128 | Compact, cold catalog | 6,912 | 35.61 | 44.756 | 4.191 | 109.67 | 5.349 | 50.228 |
 | 24 GiB, 32,612 + 128 | Native rollback, primed | 4,096 | 1.32 | 7.716 | 8.657 | 26.29 | 13.487 | 21.315 |
 | 25 GiB, 128,000 + 64 | Compact, primed | 6,656 | 1.36 | 11.213 | 17.599 | 107.46 | 18.185 | 29.524 |
+| 25 GiB, 128,000 + 64 | Native rollback, primed | 4,096 | 1.54 | 6.919 | 28.920 | 25.74 | 31.368 | 38.404 |
 
 Readiness includes kernel compilation and loading. First token and request are timed from request submission. The compact upload of 17,288,704,000 bytes took 3.49 s before the model became ready. The runtime published all 10,240 records, matched the 128 reference IDs and transferred no additional expert records during the request. Tracked live device bytes rose from 23,273,991,704 to 23,630,528,024 as KV pages filled. The guard sampled at least 7,890 MiB free on the physical card. The process memory peak was 18,557,091,840 bytes. Shutdown confirmed the final reader, closed the memory account with no remaining claims and returned tracked device bytes to zero.
 
@@ -558,6 +559,10 @@ Setting the companion to `off` in the same executable restored the partial nativ
 **Space-time framing.** A complete bank shifts transfers into startup, permits wider prompt chunks and moves routing to the device. The compact request finished 8.138 s sooner, a 60.3% reduction across those changes. Its cold kernel load took 35.61 s. The first run populated 12 installed module cache entries. Rollback reused the same directory with no new entries. Each process had its own CUDA driver cache. Compare these request times separately from the unequal startup conditions.
 
 At 128K the same executable uploaded the complete compact bank in 3.53 s, matched all 64 reference IDs and made zero request-time expert transfers. Tracked device use reached 24,685,715,480 bytes with at least 6,834 MiB free. The engine admitted 1,121,989,640 pinned and 35,649,544 pageable host bytes. The process group, including file cache, hit its 22 GiB limit with 211 `memory.events` max events and no out-of-memory events. Cleanup released every claim.
+
+Native rollback at 128K matched all 64 IDs, used 10,093 slots and loaded 10,436 records during the request (18,508,955,648 bytes, 343 evictions). Its host plan counted 1,130,771,464 pinned and 21,938,184 pageable bytes. The process peaked at 5,345,673,216 bytes with no limit events and at least 6,752 MiB of GPU memory free. Shutdown released every claim.
+
+Both 128K arms started with the same 12 installed modules. Compact took 4.294 s longer to become ready and saved 13.183 s on the request (42.0%) and 8.880 s through cleanup. This single pair compares the placements each bank can achieve at 25 GiB. It includes different chunk widths and routing paths.
 
 #### Projected 256K placement
 
