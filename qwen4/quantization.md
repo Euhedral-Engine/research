@@ -117,6 +117,14 @@ In a full-model check, only layer zero used INT8 QKV for the 33-row prefill. The
 
 At the last prompt row, BF16 scored ID 16 at 22.750 and ID 2 at 22.250. INT8 QKV put ID 550 first at 23.750, ID 2 second at 21.250 and ID 16 third at 20.375. The original winner therefore trailed the new winner by 3.375. Its 0.875 gap to ID 2 measures the reversal of the original top two. That row exceeded the 0.02-nat screening limit and changed the greedy choice. Keep BF16 QKV. The forced row measures the next step on the reference trajectory only.
 
+#### Isolating the GDN output projection
+
+A layer-zero check changed only the output matrix on 33 prefill rows. The weight-only candidate rounded each row to the signed 8-bit grid with one FP32 scale, then materialized BF16 weights for the existing CUDA projection. The earlier convolution, gates, recurrence and normalized input matched their reference checkpoints. The original output matched the captured BF16 values exactly.
+
+The candidate changed 59,318 of 67,584 output words. Relative L2 was 2.1081%, with a 2.5851% maximum on row 15 counting from zero. The forced singleton and the independent 16-row prefill bypassed the change and both matched exactly. This isolates projection error before measuring model logits.
+
+**Space-time framing.** The check preserves BF16 activation storage and computation. It tests numerical sensitivity only. Keeping the rounded codes in FP32 through rescaling preserved 172,209 negative zeros that a cast through signed integers would turn positive. All nonzero reconstructed BF16 weights matched across the two conversions.
+
 ### GDN W4A4 arithmetic screen
 
 The 34 layer-zero captures also support a projection-only W4A4 control with fixed GDN state. The BF16 CPU replay stayed within 0.013% relative L2 of native. W4 and A4 use E2M1 with E4M3 scales per 16 values and a global FP32 scale. Each weight global spans one matrix. Activation globals are fitted to positions 0–15 and frozen across later positions and forced decode. The dequantized operands use FP32 CPU matmul and BF16 output rounding.
@@ -973,6 +981,27 @@ The sales report and lighthouse story each reproduced all 512 reference IDs and 
 All four pooled weight-only comparisons improved. Quantizing activations reversed the result for expert 72 on both prompts. Experts 22 and 116 each regressed on one prompt. Only 159 improved on both, with just one sales visit. The CPU approximation uses reciprocal and SiLU arithmetic that can round differently on the GPU. The matched natural IDs validate the captured inputs. The refitted codes were scored offline.
 
 **Space-time framing.** The fixed-size refit keeps each record and its access pattern unchanged. Activation rounding can change the value of a code adjustment after the gate and up projections are combined. The four experts covered 214 of 8,176 held-out selections, so the local errors give limited information about the full model.
+
+#### CUDA replay of the frozen four-expert fit
+
+The existing DP4A kernels ran the same 214 held-out contributions after 13 reference checks. Both arms used the same packed inputs at every position. Only the gate and up codes changed. The original scales and down projection stayed fixed. The table gives route-weighted relative L2 error against BF16 as percentages, original → refitted.
+
+| Layer-zero expert | Sales report | Lighthouse story | Both prompts |
+| ---: | ---: | ---: | ---: |
+| 22 | 16.350 → 16.628 | 11.956 → 11.648 | 12.038 → 11.743 |
+| 72 | 18.987 → 19.051 | 19.243 → 19.776 | 19.001 → 19.092 |
+| 116 | 13.032 → 12.663 | 13.507 → 13.645 | 13.096 → 12.797 |
+| 159 | 13.176 → 12.631 | 12.001 → 11.818 | 12.038 → 11.843 |
+
+Pooling the contributions separately reduced error from 12.233% to 11.998%. To account for simultaneous visits, a second calculation multiplied each output by its captured routing coefficient and summed the four experts’ contributions at each position in FP64. The same operation on BF16 reference outputs supplied the denominator. This includes cross terms between the chosen experts. It excludes the other selected experts, the shared path and downstream layers.
+
+| Partial sum | Positions | Lower error | Higher error | Relative L2 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Sales report | 95 | 59 | 36 | 13.432% → 13.092% |
+| Lighthouse story | 89 | 62 | 27 | 11.341% → 11.127% |
+| Both prompts | 184 | 121 | 63 | 11.628% → 11.395% |
+
+**Space-time framing.** The refit requires no extra record traffic. Both partial sums improved even after removing the single most favorable position in each prompt. The directions for individual experts matched the CPU replay. Expert 72 regressed twice and 159 had only one sales visit. Keep the native codes for serving. These two prompts do not establish a model-level quality gain.
 
 #### How much weight did the less frequent experts carry?
 
