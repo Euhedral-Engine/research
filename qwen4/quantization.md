@@ -1068,6 +1068,47 @@ On the first JSON step all three paths favored a Markdown fence. The requested J
 
 **Space-time framing.** Each vendor evaluation rebuilt the entire prefix. Native added one token to existing state. The packed-to-native comparison includes both the execution schedule and the implementation of attention and recurrent updates. A shared top choice can hide substantial probability changes. Use the full score rows alongside natural generation when evaluating a new configuration.
 
+<details>
+<summary>Exact prompts, forced continuations and token IDs</summary>
+
+Each request has one user message. The [Qwen4 tokenizer](https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4/tree/00b1f612ea8c24739c2fc38d010d92ce54349e22) used `reasoning_effort="off"` and `add_generation_prompt=true`. The prompt IDs below include the system and assistant markers. Feed these IDs directly without another chat template.
+
+| Case | User message | Forced text |
+| --- | --- | --- |
+| Arithmetic check | What is 17 times 23? | `17` |
+| Thermal expansion | A brass rod expands when warmed. What happens to its density if its mass stays fixed? Answer in one sentence. | `Its density decreases because the same mass occupies a larger volume.` |
+| Spanish prose | En una frase breve, explica por qué una biblioteca pública puede prestar el mismo libro a muchas personas. | `Una biblioteca puede prestar el mismo libro por turnos, cuando cada lector lo devuelve.` |
+| Compact JSON | Return only compact JSON with keys "ok" and "count" for a successful scan of seven records. | `{"ok":true,"count":7}` |
+
+The first case stops after two digits. The other three include the final message terminator (ID 248046) as a target. For target index *i*, take the score vector at zero-based input position `len(prompt) + i - 1`, before feeding that target. For top-token agreement, break ties by smaller token ID.
+
+```json
+[
+  {
+    "case": "canary",
+    "prompt": [248045,8678,198,24342,286,4879,369,716,310,974,13,248046,198,248045,846,198,3710,369,220,16,22,2942,220,17,18,30,248046,198,248045,74455,198,248068,248069],
+    "targets": [16,22]
+  },
+  {
+    "case": "mechanical",
+    "prompt": [248045,8678,198,24342,286,4879,369,716,310,974,13,248046,198,248045,846,198,32,34844,19964,50110,948,78911,13,3437,8311,310,1141,16940,413,1141,2973,25710,8097,30,21134,303,799,11316,13,248046,198,248045,74455,198,248068,248069],
+    "targets": [34925,16940,40664,1521,279,1788,2973,73165,264,7875,7867,13,248046]
+  },
+  {
+    "case": "spanish",
+    "prompt": [248045,8678,198,24342,286,4879,369,716,310,974,13,248046,198,248045,846,198,1642,4931,87222,94059,11,175934,4018,40883,4931,193133,84918,20047,200912,637,34704,49293,264,61314,30391,13,248046,198,248045,74455,198,248068,248069],
+    "targets": [61930,193133,20047,200912,637,34704,49293,4018,2404,428,11,25505,18292,210276,750,92263,13,248046]
+  },
+  {
+    "case": "json",
+    "prompt": [248045,8678,198,24342,286,4879,369,716,310,974,13,248046,198,248045,846,198,5423,1132,16338,4566,440,6679,328,547,1,321,328,1767,1,364,264,6635,8307,314,7840,7189,13,248046,198,248045,74455,198,248068,248069],
+    "targets": [4754,547,763,1802,1288,1767,763,22,92,248046]
+  }
+]
+```
+
+</details>
+
 #### Recomputing each native prefix
 
 One more RTX 5090 run rebuilt each of the 41 native prefixes as a fresh prompt. The requests consumed 2,088 tokens in total. All three first score rows matched the original native captures bit for bit, as expected before any continuation. The first offline reducer had treated raw BF16 words as integer scores. A corrected reducer widened them to FP32 before arithmetic and compared the raw words directly for equality. Direct byte checks and independent recomputation confirmed the corrected result using the same device captures.
