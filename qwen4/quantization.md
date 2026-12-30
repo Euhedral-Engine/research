@@ -123,6 +123,15 @@ A layer-zero check changed only the output matrix on 33 prefill rows. The weight
 
 The candidate changed 59,318 of 67,584 output words. Relative L2 was 2.1081%, with a 2.5851% maximum on row 15 counting from zero. The forced singleton and the independent 16-row prefill bypassed the change and both matched exactly. This isolates projection error before measuring model logits.
 
+A separate full-model check used the same executable and FP8 KV in both arms, with 10,240 static experts and zero expert transfers. The reference reproduced both archived BF16 score rows. The candidate substituted the same 16 MiB materialized weight in layer zero exactly once, on the 33-row prefill. The next step used the original projection. Both arms were forced to emit IDs 16 and 22. The scores show what greedy decoding would have selected.
+
+| Score position | BF16 winner | Candidate winner | Top-five overlap | KL from BF16 (nats) |
+| --- | ---: | ---: | ---: | ---: |
+| Last prompt row, 32 | 16 | 550 | 4/5 | 0.799432 |
+| Forced continuation, 33 | 22 | 22 | 3/5 | 0.000202 |
+
+On the last prompt row, ID 550 scored 22.125 against 20.875 for the original winner. The 1.250 gap changed the greedy choice and the divergence exceeded the 0.02-nat limit. The forced continuation follows the reference history and cannot repair that failure. Keep the BF16 output projection. No combined low-precision GDN run qualifies on these individual results.
+
 **Space-time framing.** The check preserves BF16 activation storage and computation. It tests numerical sensitivity only. Keeping the rounded codes in FP32 through rescaling preserved 172,209 negative zeros that a cast through signed integers would turn positive. All nonzero reconstructed BF16 weights matched across the two conversions.
 
 ### GDN W4A4 arithmetic screen
