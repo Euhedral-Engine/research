@@ -530,7 +530,7 @@ The new converter produced a 17,289,363,456-byte companion from the full native 
 
 An independent offline comparison inverted all 10,240 records and recovered both scale planes per record. All 20,480 planes, the unchanged coefficient bytes, restart counts and padding passed. This is a converter check. The loader reads the existing source index. The companion's 44,293,150,208-byte source extent matched the native header, which excludes the appended tokenizer section and footer. The original file itself is 44,305,978,715 bytes.
 
-A separate GPU check used eight layer-zero experts split across two resized pools. It reconstructed all 1,572,864 native scale bytes and rejected an incorrect directory extent. This direct kernel check bypassed the serving launcher. Installed startup, request parity and rollback still need qualification.
+A separate GPU check used eight layer-zero experts split across two resized pools. It reconstructed all 1,572,864 native scale bytes and rejected an incorrect directory extent. This direct kernel check bypassed the serving launcher. The installed-runtime checks below exercise the model path.
 
 The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) also checked both compact cases with the actual index, ample host headroom and a single 64 MiB upload ring. The ring is reused for fixed weights. Neither case reserves a duplicate expert cache in RAM. The optional prompt checkpoint is a separate allocation.
 
@@ -540,6 +540,24 @@ The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) als
 | 25 GiB at 128K | 6,656 | 1,157,639,184 | 28,275,040 | 141,213,696 |
 
 Neither maximum-width placement has room for that checkpoint at the stated cap. The corrected host totals include the 2 MiB directory, persistent readbacks, KV table staging and 16,793,600 bytes for extra retained buffer classes. The pinned portions are 1,121,907,720 and 1,121,989,640 bytes respectively.
+
+#### Installed Qwen4 runtime
+
+A release driver used the reviewed engine at `8edaa2a3` and the verified Linux x86-64 installation. It opened the ordinary model and selected the lossless companion through `model.qwen4-compact-expert-bank`. The run used the BF16 head, FP8 KV, automatic prefill, a 12 GiB host limit and a 700 MiB GPU reserve. Speculation, graph capture and prompt reuse were off. The 22 GiB process limit includes file cache and other process costs outside the engine's host plan.
+
+| Device and input + output | Bank | Rows | Kernel load (s) | Ready (s) | First token (s) | Decode (tokens/s) | Request (s) | Start to cleanup (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 GiB, 32,612 + 128 | Compact | 6,912 | 35.61 | 44.756 | 4.191 | 109.67 | 5.349 | 50.228 |
+
+Readiness includes cold kernel compilation and loading. First token and request are timed from request submission. The compact upload of 17,288,704,000 bytes took 3.49 s before the model became ready. The runtime published all 10,240 records, matched the 128 reference IDs and transferred no additional expert records during the request. Tracked live device bytes rose from 23,273,991,704 to 23,630,528,024 as KV pages filled. The guard sampled at least 7,890 MiB free on the physical card. The process memory peak was 18,557,091,840 bytes. Shutdown confirmed the final reader, closed the memory account with no remaining claims and returned tracked device bytes to zero.
+
+**Space-time framing.** A complete bank shifts device transfers into startup and permits a wider prompt chunk. This first installed check measures both phases. The magnitude of any saving needs a native run with the same binary and settings.
+
+#### Projected 256K placement
+
+The 262,144-token geometry reserves 3,084,630,880 bytes for KV, indexer and recurrent state. At fixed 5,632-row prefill, the native full bank requires 28,956,778,144 planned device bytes and the compact bank requires 28,096,728,736. These totals include the 1 GiB runtime allowance and 700 MiB GPU reserve. The 820.21 MiB saving accounts for 12 MiB of additional compact device allocations.
+
+At 26.25 GiB the native 4,096-row plan would hold 9,998 of 10,240 experts. The compact plan could hold all of them at 5,632 rows or increase to 5,888 with automatic selection. These are device projections. Host admission, runtime selection and the 262,112-token retrieval response still require verification.
 
 #### Private startup and serving measurements
 
