@@ -855,8 +855,9 @@ A device test on `7ba02818` used complete chat turns and changed a single digit 
 | --- | ---: | ---: | ---: |
 | Explicit 259 | 522 | 259 | 8,489 |
 | Explicit 4,096 | 4,113 | 4,096 | 7,755 |
+| Automatic 7,936 | 7,953 | 7,936 | 7,015 |
 
-Each run used the same test binary, model generation and stop rule. The 4,096-row case restored the checkpoint and processed the remaining 17 tokens. The different cold answers guard against a false pass where the server always returns the earlier answer.
+Each run used the same test binary, model generation and stop rule. Both the 4,096-row case and the automatic 7,936-row case restored the checkpoint and processed the remaining 17 tokens. The different cold answers guard against a false pass where the server always returns the earlier answer.
 
 An earlier fixture overwrote a chat delimiter and reached an unexpected output control token on the ordinary edited request. A labeled repeat localized the failure before the edited restore. The corrected fixture preserves the response filter and requires the edited answer to differ.
 
