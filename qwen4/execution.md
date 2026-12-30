@@ -1279,9 +1279,25 @@ The 4K follow-up needed one new key. The technical request needed five, includin
 | 20 | 18 | 31 | 6 |
 | 32 | 13 | 20 | 16 |
 
-All orders produced the same counts. With 20 layers the replay chose the same layers at every boundary, with no more fills after the first turn. This assumes identical routes for each independent request. The live processes each executed only one follow-up. The replay cannot verify repeated lease retirement or measure the time to republish a layer plan.
+All orders produced the same counts. With 20 layers the replay chose the same layers at every boundary, with no more fills after the first turn. This assumes identical routes for each independent request. The 12 source processes each executed only one follow-up. A [separate live sequence](#three-successive-partial-routing-requests) checked repeated retirement with shorter replies.
 
 **Space-time framing.** Even with advance knowledge, retaining the original inventory and all 19 demanded records leaves 34 slots. Summing the 20 smallest remaining layer deficits requires 33 of those slots. Changing the layer choices alone cannot make more than one spare slot available at that coverage. Keeping 16 slots free after these demands allows at most 13 complete layers, since 14 would need 19 more records. A policy can instead let ordinary misses use the space and reserve enough unpinned records for replacement.
+
+#### Three successive partial-routing requests
+
+A separate private build served all five requests in one process. The 32,612 + 128 retrieval and 512 + 512 coding requests established the same 10,073-record inventory on both paths. They were followed by 3,964-token, 512-token technical and 40-token story prompts with **128 outputs each**. The last two replies were shorter than the 512-output traces in the replay above. Each request began with an empty prompt cache. All 1,024 output IDs matched in both processes.
+
+The partial path kept one graph and one routing table. It bound the same 20 layers from the live cache at each quiet boundary. The first binding used 37 fills and left 16 free slots. Subsequent bindings required the complete layer set to be ready already. They loaded no extra experts. Each binding protected 5,120 records until all 127 decode readers had retired. The next binding checked current slot addresses and generations again. The final graph drain and both process cleanups released their resources.
+
+| Follow-up | Ordinary free slots after | Partial free slots after | Ordinary to first token / completion (s) | Partial to first token / completion (s) | Ordinary / partial decode (tokens/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3,964 tokens | 52 | 15 | 0.719 / 5.505 | 0.800 / 3.844 | 26.54 / 41.73 |
+| Technical | 50 | 13 | 0.317 / 4.997 | 0.333 / 3.308 | 27.14 / 42.70 |
+| Story | 40 | 5 | 0.175 / 4.921 | 0.184 / 3.176 | 26.76 / 42.46 |
+
+The clocks start at completion of the preceding request and include inventory checks, binding and publication. Completion includes request retirement. The three follow-ups took 15.423 s and 10.328 s in the ordinary and partial processes respectively. These are diagnostics from one run of each path. Neither process evicted any record. This run does not test changing the layer set or replacing a protected record.
+
+**Space-time framing.** The 24 GiB plan used 10,126 slots. The private path charged 909,568 device bytes for the routing table and module, plus 4,572,784 host bytes including 123,392 pinned. It reused the storage but issued a new binding after each prior reader group drained. The four measured phases of admission, binding, graph setup and publication totaled 77.845, 10.054 and 9.922 ms. This concentrated the extra time before the first token and reduced host work on the remaining 127 steps. The 16-slot reserve limited optional fills. Demand reads could consume the remaining space.
 
 #### Forced eviction under partial routing
 
