@@ -541,6 +541,15 @@ The [revised host planner](execution.md#sizing-a-demand-filled-expert-cache) als
 
 Neither maximum-width placement has room for that checkpoint at the stated cap. The corrected host totals include the 2 MiB directory, persistent readbacks, KV table staging and 16,793,600 bytes for extra retained buffer classes. The pinned portions are 1,121,907,720 and 1,121,989,640 bytes respectively.
 
+**Space-time framing.** Reducing prefill by 512 rows frees 114,327,552 bytes of workspace and cuts the [single-tenant checkpoint](execution.md#single-tenant-prompt-reuse) by 5,898,240 bytes. Each 256-row reduction saves one FP8 KV and index allocation increment. A single increment leaves the checkpoint short by more than 50 MiB in both profiles.
+
+| Projected compact placement | Explicit prefill rows | Available device bytes | Checkpoint bytes | Bytes left |
+| --- | ---: | ---: | ---: | ---: |
+| 24 GiB at 32K | 6,400 | 144,281,952 | 138,264,576 | 6,017,376 |
+| 25 GiB at 128K | 6,144 | 142,602,592 | 135,315,456 | 7,287,136 |
+
+These projections use the real model index and include the 700 MiB GPU reserve and the compact directory and scratch allocations. The host checkpoint adds at most 68,928 bytes in these cases. A smaller prefill can change the number of chunks needed for an uncached request. Physical admission still needs a combined run.
+
 #### Installed Qwen4 runtime
 
 A release driver used the reviewed engine at `8edaa2a3` and the verified Linux x86-64 installation. It opened the ordinary model and selected the lossless companion through `model.qwen4-compact-expert-bank`. Both settings used the BF16 head, FP8 KV, automatic prefill, a 12 GiB host limit and a 700 MiB GPU reserve. Speculation, graph capture and prompt reuse were off. The 22 GiB process limit includes file cache and other process costs outside the engine's host plan.

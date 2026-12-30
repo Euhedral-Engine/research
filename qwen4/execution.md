@@ -837,7 +837,13 @@ A private single-seat device witness passed the natural 7,936+20 partition throu
 
 A guarded follow-up used two independently charged Flash owners on the same resident model and the real serving relay with a private grant. The natural 4,096+8 prompt produced the same two greedy IDs in the fresh, seed, restore, outside-scope, concurrent-owner, and retry requests. The authorized restore credited 4,096 cached tokens and submitted one prefill quantum. The outside-scope request credited zero and submitted both quanta. While the second owner's host copy confirmation was held, the first owner completed a fresh request. Canceling and evicting the held restore credited zero, submitted no suffix and emitted no output. Releasing the confirmation let the held lease retire. The run moved zero experts during the requests and tracked device bytes returned to zero. The guard took 44.948 s with 5,480 MiB free at minimum. This proves owner progress while host confirmation is pending. Physical CUDA overlap was measured in the earlier two-seat test. This relay experiment measured owner progress.
 
-The selected serving scope is explicit single-tenant opt-in for one server and loaded-model lifetime. The default keeps requests isolated. Request fields cannot grant sharing. Automatic lookup, confirmed restore, invalidation, ordinary fallback and end-to-end timing still need qualification on that product path.
+#### Single-tenant prompt reuse
+
+The reviewed candidate defaults to isolated requests. Setting `prefix-cache.flash: single-tenant` permits prompt sharing across callers on one server for the lifetime of its loaded model. Use it only where all callers may see the same prompt history. Request fields cannot grant sharing. The server checks the first prefill cut and the owner credits a restore only after copy confirmation.
+
+A device test on `7ba02818` used complete chat turns and changed a single digit in the user message after the saved prefix. The fresh reply to `1+1` was `2`. Both fresh and restored replies to `1+2` were `3`. All three ended with the same stop token. At 259 of 522 prompt tokens, the run copied a nonempty raw QSA tail, confirmed one capture and one restore of that tail and credited precisely 259 tokens in both live and final usage on the edit. Cancellation, recovery after failed preparation, and a second server on the same runtime passed their controls. This checks generation through the actual server backend. It does not measure HTTP latency.
+
+An earlier fixture overwrote a chat delimiter and reached an unexpected output control token on the ordinary edited request. A labeled repeat localized the failure before the edited restore. The corrected fixture preserves the response filter and requires the edited answer to differ.
 
 ### One-span n-gram read lookahead
 
